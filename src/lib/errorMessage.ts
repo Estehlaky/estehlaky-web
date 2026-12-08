@@ -1,0 +1,96 @@
+import type { TFunction } from 'i18next';
+import { ApiError } from '@/api/errors';
+
+/** Turns any thrown value into a sentence the person can act on. */
+export function errorMessage(err: unknown, t: TFunction): string {
+  if (!(err instanceof ApiError)) return t('errors.generic');
+
+  switch (err.code) {
+    case 'Auth.InvalidCredentials':
+      return t('errors.invalidCredentials');
+    case 'Auth.LockedOut':
+      return t('errors.lockedOut');
+    case 'Auth.EmailTaken':
+      return t('errors.emailTaken');
+    case 'Auth.EmailUnchanged':
+      return t('errors.emailUnchanged');
+    case 'Auth.EmailAlreadyConfirmed':
+    case 'Auth.PhoneAlreadyConfirmed':
+      return t('errors.alreadyVerified');
+    case 'Auth.ExternalAccountConflict':
+      return t('errors.externalConflict');
+    case 'Auth.InvalidTwoFactorCode':
+    case 'Auth.InvalidEmailChangeCode':
+    case 'Auth.InvalidResetOtp':
+    case 'Auth.InvalidResetToken':
+    case 'Auth.InvalidConfirmationOtp':
+    case 'Auth.InvalidEmailConfirmationOtp':
+    case 'Auth.InvalidPhoneConfirmationOtp':
+      return t('errors.invalidCode');
+    case 'Auth.InvalidRefreshToken':
+    case 'Auth.RefreshTokenReused':
+    case 'Auth.SessionNotFound':
+    case 'Auth.UserNotFound':
+    case 'Auth.TokenRequired':
+    case 'Auth.InvalidAccessToken':
+    case 'Auth.ExpiredAccessToken':
+      return t('errors.sessionExpired');
+    case 'Auth.TwoFactorAlreadyEnabled':
+      return t('errors.twoFactorOn');
+    case 'Auth.TwoFactorNotEnabled':
+      return t('errors.twoFactorOff');
+    case 'Auth.TwoFactorCodeCooldown':
+      return t('errors.codeCooldown');
+    case 'Auth.TwoFactorContactNotConfirmed':
+      return t('errors.contactNotConfirmed');
+    case 'Auth.WrongCurrentPassword':
+      return t('errors.wrongPassword');
+    case 'General.Validation':
+      return t('errors.validation');
+    case 'General.Forbidden':
+    case 'Auth.Forbidden':
+    case 'Property.Forbidden':
+      return t('errors.forbidden');
+    case 'General.NotFound':
+    case 'Property.NotFound':
+      return t('errors.notFound');
+    case 'Concurrency.Conflict':
+    case 'Property.InvalidVersion':
+    case 'Auth.ConcurrentRequest':
+    case 'Auth.DuplicateRecord':
+    case 'Service.ConcurrentRequest':
+    case 'Service.DuplicateRecord':
+      return t('errors.conflict');
+    case 'Auth.ServiceUnavailable':
+    case 'Service.Unavailable':
+      return t('errors.unavailable');
+    case 'Property.AlreadyMember':
+      return t('errors.alreadyMember');
+    case 'Property.InvalidInvitation':
+      return t('errors.invalidInvitation');
+    case 'Property.MemberNotFound':
+      return t('errors.memberNotFound');
+    case 'Property.InvitationNotFound':
+      return t('errors.invitationNotFound');
+    case 'Property.OwnerCannotLeave':
+      return t('errors.ownerCannotLeave');
+    case 'Property.CannotRemoveOwner':
+    case 'Property.OwnerRoleFixed':
+    case 'Property.OwnerRoleNotAssignable':
+      return t('errors.ownerProtected');
+    case 'Property.TransferTargetNotMember':
+    case 'Property.TransferToSelf':
+      return t('errors.transferInvalid');
+    default:
+      break;
+  }
+
+  if (err.status === 0) return t('errors.network');
+  if (err.status === 401) return t('errors.sessionExpired');
+  if (err.status === 403) return t('errors.forbidden');
+  if (err.status === 404) return t('errors.notFound');
+  if (err.status === 409) return t('errors.conflict');
+  if (err.status === 429) return t('errors.tooMany');
+  if (err.status >= 500) return t('errors.server');
+  return t('errors.generic');
+}

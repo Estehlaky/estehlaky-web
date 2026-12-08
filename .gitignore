@@ -1,0 +1,9 @@
+node_modules
+dist
+dist-*
+*.tsbuildinfo
+
+# Stage files (.env, .env.development, .env.staging, .env.production) are committed: they hold public settings only.
+# Personal or machine-specific overrides stay out of git:
+.env.local
+.env.*.local
