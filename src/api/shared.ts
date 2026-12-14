@@ -1,7 +1,15 @@
-import type { PagedResult } from './types';
+import type { AnalyticsFigureDto, PagedResult } from './types';
 
 export const num = (v: unknown): number => Number(v);
 export const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+
+export const normalizeAnalyticsFigure = (f: AnalyticsFigureDto): AnalyticsFigureDto => ({
+  status: f.status,
+  value: numOrNull(f.value),
+  estimated: Boolean(f.estimated),
+  reason: f.reason ?? null,
+  reasonCode: f.reasonCode ?? null,
+});
 
 /** The API sends 32-bit integers as numbers (sometimes as strings): always hand the UI plain numbers. */
 export function paged<T, U>(p: PagedResult<T>, map: (x: T) => U): PagedResult<U> {

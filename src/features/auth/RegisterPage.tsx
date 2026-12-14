@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,11 +16,13 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { errorMessage } from '@/lib/errorMessage';
 import { applyServerFieldErrors } from '@/lib/formErrors';
 import { registerSchema } from '@/lib/schemas';
+import { SocialSignIn } from './SocialSignIn';
 
 export function RegisterPage() {
   const { t, i18n } = useTranslation();
   useDocumentTitle(t('auth.register.title'));
   const { signIn } = useAuth();
+  const navigate = useNavigate();
   const schema = useMemo(() => registerSchema(t), [t]);
   type Values = z.infer<typeof schema>;
   const [formError, setFormError] = useState<string | null>(null);
@@ -78,6 +80,8 @@ export function RegisterPage() {
           {t('auth.register.submit')}
         </Button>
       </form>
+      {/* An address that already has an account with two-factor on continues at the code step on the sign-in page. */}
+      <SocialSignIn signup onChallenge={(challenge) => navigate('/login', { state: { challenge } })} />
       <p className="auth-switch muted">
         {t('auth.register.haveAccount')} <Link to="/login">{t('auth.register.signIn')}</Link>
       </p>

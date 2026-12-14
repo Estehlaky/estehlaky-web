@@ -13,7 +13,7 @@ export const propertiesApi = {
   list: async () => (await request<PropertyDto[]>(base)).map(normalizeProperty),
   get: async (id: string) => normalizeProperty(await request<PropertyDto>(`${base}/${id}`)),
   create: async (name: string) =>
-    normalizeProperty(await request<PropertyDto>(base, { method: 'POST', body: { name }, idempotent: true })),
+    normalizeProperty(await request<PropertyDto>(base, { method: 'POST', body: { name } })),
   rename: async (id: string, name: string, version: string) =>
     normalizeProperty(await request<PropertyDto>(`${base}/${id}`, { method: 'PUT', body: { name, version } })),
   remove: (id: string) => request<void>(`${base}/${id}`, { method: 'DELETE' }),
@@ -31,7 +31,7 @@ export const propertiesApi = {
     (await request<InvitationDto[]>(`${base}/${id}/invitations`)).map(normalizeInvitation),
   createInvitation: async (id: string, role: PropertyRole) =>
     normalizeInvitationCreated(
-      await request<InvitationCreatedDto>(`${base}/${id}/invitations`, { method: 'POST', body: { role }, idempotent: true }),
+      await request<InvitationCreatedDto>(`${base}/${id}/invitations`, { method: 'POST', body: { role } }),
     ),
   cancelInvitation: (id: string, invitationId: string) =>
     request<void>(`${base}/${id}/invitations/${invitationId}`, { method: 'DELETE' }),

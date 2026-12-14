@@ -209,3 +209,172 @@ export interface PageParams {
   page?: number;
   pageSize?: number;
 }
+
+/* ---------- Analytics and pricing ---------- */
+
+export type AnalyticsReasonCode =
+  | 'MissingStartReading'
+  | 'MissingEndReading'
+  | 'MissingReadingBeforeReset'
+  | 'UnmarkedMeterReset'
+  | 'MissingRecharge'
+  | 'RechargePreventsKwh'
+  | 'IncreasedKwhBalance'
+  | 'KwhNotTracked'
+  | 'ConsumptionUnavailable'
+  | 'NoTariff'
+  | 'OpeningConsumptionUnknown'
+  | 'CycleConsumptionUnavailable'
+  | 'TariffLookupUnavailable'
+  | 'RechargePreventsM3'
+  | 'IncreasedM3Balance'
+  | 'M3NotTracked';
+
+/** One analytics number. `value` is null when the API could not work it out; `reason` then says why. */
+export interface AnalyticsFigureDto {
+  /** AnalyticsStatus: 1 Available, 2 InsufficientData, 3 NotApplicable. The app relies on `value` and `reason`. */
+  status: number | string;
+  value: number | null;
+  estimated: boolean;
+  reason: string | null;
+  reasonCode?: AnalyticsReasonCode | null;
+}
+
+export interface MeterAnalyticsSummaryDto {
+  meterId: string;
+  from: string;
+  to: string;
+  cost: AnalyticsFigureDto;
+  currency: string;
+  periodIsWholeCycle: boolean;
+  tariffId: string | null;
+  tariffIsVerified: boolean | null;
+}
+
+export interface ConsumptionSummaryDto extends MeterAnalyticsSummaryDto {
+  consumptionKwh: AnalyticsFigureDto;
+}
+
+export interface VolumeConsumptionSummaryDto extends MeterAnalyticsSummaryDto {
+  consumptionM3: AnalyticsFigureDto;
+}
+
+export interface AnalyticsParams {
+  /** ISO 8601 with an offset. Omit the entire range to use the latest available readings. */
+  from: string;
+  to: string;
+}
+
+export interface TariffTierDto {
+  order: number;
+  fromKwh: number;
+  /** Null on the last tier, which is open-ended. */
+  upToKwh: number | null;
+  pricePerKwh: number;
+  serviceFee: number;
+  /** Equal to fromKwh for progressive billing, 0 for re-pricing. */
+  pricedFromKwh: number;
+}
+
+export interface TariffDto {
+  id: string;
+  category: MeterCategory;
+  billingMode: BillingMode;
+  effectiveFrom: string;
+  isVerified: boolean;
+  note: string | null;
+  tiers: TariffTierDto[];
+  createdAt: string;
+  verifiedAt: string | null;
+  verifiedByUserId: string | null;
+}
+
+export interface CreateTariffInput {
+  category: MeterCategory;
+  billingMode: BillingMode;
+  effectiveFrom: string;
+  isVerified: boolean;
+  note: string | null;
+  tiers: TariffTierDto[];
+}
+
+export interface SetTariffVerificationInput {
+  isVerified: boolean;
+  note: string | null;
+}
+
+export interface TariffFilter {
+  category?: MeterCategory;
+  billingMode?: BillingMode;
+}
+
+export interface BillLineDto {
+  tier: number;
+  kwh: number;
+  pricePerKwh: number;
+  amount: number;
+}
+
+export interface BillEstimateDto {
+  meterId: string;
+  kwh: number;
+  cycleStart: string;
+  cycleEnd: string;
+  tariffId: string;
+  tariffIsVerified: boolean;
+  lines: BillLineDto[];
+  energy: number;
+  serviceFee: number;
+  total: number;
+  currency: string;
+}
+
+/* ---------- Administration ---------- */
+
+export interface RoleDto {
+  id: string;
+  name: string;
+  /** Admin and User: used by the app itself, so they cannot be deleted. */
+  isBuiltIn: boolean;
+  /** People holding the role (deleted accounts are not counted). */
+  memberCount: number;
+}
+
+export interface RoleMemberDto {
+  userId: string;
+  email: string;
+  fullName: string | null;
+}
+
+export interface AdminUserDto {
+  id: string;
+  fullName: string | null;
+  email: string;
+  createdAt: string;
+  roles: string[];
+}
+
+export interface AuditLogDto {
+  id: string;
+  createdAt: string;
+  userId: string | null;
+  userEmail: string | null;
+  userName: string | null;
+  /** "Category.Event", for example "Role.Created". */
+  eventType: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  /** JSON text with ids and values that explain the event. Never holds secrets. */
+  details: string | null;
+  isSuspicious: boolean;
+}
+
+export interface AuditFilter {
+  userId?: string;
+  /** A prefix: "Role" finds every Role.* event. */
+  eventType?: string;
+  /** ISO 8601 with an offset. */
+  from?: string;
+  to?: string;
+  suspiciousOnly?: boolean;
+}

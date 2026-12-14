@@ -127,7 +127,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   try {
     return await send<T>(path, opts);
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401 && opts.auth !== false && opts.refreshOn401 !== false) {
+    if (err instanceof ApiError && err.status === 401 && err.code !== 'Auth.LockedOut' &&
+        opts.auth !== false && opts.refreshOn401 !== false) {
       const renewed = await refreshSession();
       if (renewed) return send<T>(path, opts);
       sessionEndedListeners.forEach((fn) => fn());

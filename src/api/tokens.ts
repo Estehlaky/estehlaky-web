@@ -1,3 +1,4 @@
+import { rolesFromToken } from '@/lib/jwt';
 import type { AuthResponseDto } from './types';
 
 const HINT_KEY = 'estehlaky.session';
@@ -69,6 +70,10 @@ let accessToken: string | null = null;
 export const tokens = {
   get access(): string | null {
     return accessToken;
+  },
+  /** The roles in the access token, to show or hide screens. Never a permission: the API checks them itself. */
+  get roles(): string[] {
+    return rolesFromToken(accessToken);
   },
   /** Whether a refresh attempt is worth making. */
   get canRefresh(): boolean {
