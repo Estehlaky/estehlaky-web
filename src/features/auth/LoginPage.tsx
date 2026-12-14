@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,17 +14,15 @@ import { AuthHeader } from '@/components/layout/AuthLayout';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { errorMessage } from '@/lib/errorMessage';
 import { loginSchema, twoFactorSchema } from '@/lib/schemas';
-
-interface Challenge {
-  id: string;
-  identifier: string;
-  sentTo: string[];
-}
+import type { Challenge } from './challenge';
+import { SocialSignIn } from './SocialSignIn';
 
 export function LoginPage() {
   const { t } = useTranslation();
   useDocumentTitle(t('auth.login.title'));
-  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  // Arrives with a challenge when a Google or Microsoft sign-in needs its two-factor code.
+  const arrived = (useLocation().state as { challenge?: Challenge } | null)?.challenge ?? null;
+  const [challenge, setChallenge] = useState<Challenge | null>(arrived);
   return challenge ? (
     <TwoFactorStep challenge={challenge} onBack={() => setChallenge(null)} />
   ) : (
@@ -87,6 +85,7 @@ function CredentialsStep({ onChallenge }: { onChallenge: (c: Challenge) => void 
           {t('auth.login.submit')}
         </Button>
       </form>
+      <SocialSignIn onChallenge={onChallenge} />
       <p className="auth-switch muted">
         {t('auth.login.noAccount')} <Link to="/register">{t('auth.login.createAccount')}</Link>
       </p>
