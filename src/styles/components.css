@@ -292,3 +292,51 @@
 .env-badge-development { background: var(--brand-soft); color: var(--brand-text); }
 .env-badge-staging { background: var(--warning-soft); color: var(--warning-text); }
 .env-badge-production { background: var(--danger-soft); color: var(--danger-text); }
+
+/* Tariff tiers, bill estimates and the tier editor */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-lg); }
+.tier-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.tier-table th, .tier-table td { padding: 11px 16px; text-align: start; border-bottom: 1px solid var(--line); }
+.tier-table thead th { background: var(--surface-2); color: var(--text-2); font-weight: 600; white-space: nowrap; }
+.tier-table tbody tr:last-child td { border-bottom: 0; }
+.tier-table tbody tr:hover td { background: var(--surface-2); }
+.tier-table .col-num { text-align: end; font-variant-numeric: tabular-nums; unicode-bidi: plaintext; }
+.tier-table .col-tier { width: 1%; white-space: nowrap; }
+.tier-table .num { text-align: end; }
+.tier-table tfoot td { background: var(--surface-2); }
+.tier-table tfoot tr:last-child td { border-bottom: 0; }
+.tier-table .tier-total td { font-weight: 700; border-top: 1px solid var(--line); }
+.tier-no { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-text); font-weight: 600; font-size: var(--fs-xs); }
+.tariff-note { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: var(--r-md, var(--r-sm)); background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); font-size: var(--fs-sm); text-align: start; }
+.tariff-note svg { flex: none; margin-top: 3px; }
+.tier-row { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.tier-row .field { flex: 1 1 110px; min-width: 100px; }
+
+/* Administration */
+.admin-split { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 20px; align-items: start; }
+@media (max-width: 800px) { .admin-split { grid-template-columns: 1fr; } }
+.role-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.role-item { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; text-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); color: inherit; cursor: pointer; font: inherit; }
+.role-item:hover { background: var(--surface-2); }
+.role-item[aria-current='true'] { border-color: var(--brand-text); background: var(--brand-soft); }
+.role-item-name { font-weight: 600; overflow-wrap: anywhere; }
+.role-item-meta { display: inline-flex; align-items: center; gap: 8px; flex: none; font-size: var(--fs-sm); }
+.picker-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.person-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-lg); }
+.person-row > div { min-width: 0; overflow-wrap: anywhere; }
+.chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); font-size: var(--fs-xs); font-weight: 600; }
+.badge-danger { background: var(--danger-soft, #fde8e8); color: var(--danger-text, #b42318); gap: 4px; }
+.data-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.data-table th, .data-table td { padding: 11px 16px; text-align: start; vertical-align: top; border-bottom: 1px solid var(--line); }
+.data-table thead th { background: var(--surface-2); color: var(--text-2); font-weight: 600; white-space: nowrap; }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+.data-table tbody tr:hover td { background: var(--surface-2); }
+.audit-details summary { cursor: pointer; color: var(--brand-text); }
+.audit-details pre { margin: 6px 0 0; padding: 8px 10px; max-width: 420px; overflow-x: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); font-size: var(--fs-xs); }
+
+/* Social sign-in */
+.social { display: grid; gap: 12px; margin-top: 18px; }
+.social-divider { display: flex; align-items: center; gap: 12px; color: var(--text-2); font-size: var(--fs-sm); }
+.social-divider::before, .social-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.google-button { display: flex; justify-content: center; min-height: 44px; color-scheme: light; }

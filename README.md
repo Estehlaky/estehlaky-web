@@ -22,7 +22,7 @@ npm run dev              # development stage, http://localhost:3000
 
 ## What is covered
 
-Everything in the supplied OpenAPI spec (`v1_3d07b6`, which matches v1.1), except social sign-in (see below).
+Everything in the supplied OpenAPI spec (`v1.json`), except social sign-in (see below).
 
 - **Auth**: sign in with email or phone, two-step sign-in (challenge + code), register,
   forgot / reset password with OTP.
@@ -41,6 +41,18 @@ Everything in the supplied OpenAPI spec (`v1_3d07b6`, which matches v1.1), excep
     postpaid meters get a "meter was reset" option.
   - **Recharges** (prepaid meters only): list, filter, add / edit / delete.
   - **Appliances**: name, category, estimated consumption, seasonal use and the "higher in season, by how much" pair.
+  - **Analytics** tab: consumption (kWh) and cost between two dates. The default covers up to a month ending at the
+    latest usable meter reading. The complete-cycle preset uses the meter's UTC reset boundaries and can step
+    through earlier cycles. Unavailable figures show a reason, estimates are labelled, and unverified tariffs raise a warning.
+  - **Pricing** tab: a tier-by-tier bill estimate for a number of kWh (`GET .../pricing/estimate`), plus the tariff in force for the
+    meter's type and billing mode.
+  - **Tariffs** page (sidebar): every tariff version newest first, filterable by meter type and billing mode, with an "In force now"
+    badge when both filters are chosen. **Add tariff version** (administrators only: the button is shown only when the access token lists the `Admin` role, but that is display only, because the API checks roles in its database and answers 403 to everyone else) builds
+    the tiers (each tier starts where the previous ends, the last is open) and sends the required `Idempotency-Key`. Administrators also get a **Verify / Mark as not verified** button on each tariff: since a saved version is never edited, it saves a new version with the same date and prices and the flag flipped (the newest version for a date wins; the older one is shown as *Replaced by a newer version*).
+  - **Administration** (sidebar, shown only to people whose token lists the `Admin` role; the API enforces it, the app only hides it):
+    - **Roles**: create a role (the name is checked with the API's rules before it is sent), delete one (typing its name is required when people hold it; `Admin` and `User` cannot be deleted), and see, give and take away a role for each person. Roles cannot be renamed.
+    - **People**: search by name or email (debounced; every word must appear, best matches first) with each person's roles, a **Manage roles** dialog (take away any role they hold with a confirmation, give another from a list), and a link to their audit trail.
+    - **Audit log**: filter by event type, period, suspicious entries and person (`/admin/audit?userId=...`), with the details JSON expandable per entry.
   - **Permissions** follow the API: owners and managers manage meters and appliances and any entry; tenants add readings and
     recharges and edit or delete only their own; viewers read.
   - **Idempotency**: creating a reading or recharge sends the required `Idempotency-Key`. One key per user action, reused
@@ -128,6 +140,29 @@ store `Secure` cookies on `http://localhost`).
 **Troubleshooting:** if the console shows *"The API returned the refresh token in the response body"*, the API has not been updated:
 sessions would end after 15 minutes because the app never stores that token. Deploy the backend change.
 
+## Social sign-in (Google and Microsoft)
+
+Both buttons are optional and controlled by environment variables (public identifiers, not secrets). A provider whose
+variable is empty shows no button, and if neither is set the sign-in and sign-up pages look as before.
+
+| Variable | Value | Must equal this API setting |
+|---|---|---|
+| `VITE_GOOGLE_CLIENT_ID` | OAuth client id, ends with `.apps.googleusercontent.com` | `ExternalAuth:Google:ClientId` |
+| `VITE_MICROSOFT_CLIENT_ID` | Application (client) ID of the Entra app registration (a GUID) | `ExternalAuth:Microsoft:ClientId` |
+| `VITE_MICROSOFT_TENANT_ID` | `common` (default), `organizations`, `consumers` or a tenant id | `ExternalAuth:Microsoft:TenantId` |
+
+The API validates the provider's ID token and its audience must equal the client id, so the two sides must use the same id or
+every sign-in is refused. A wrong format fails the build.
+
+- **Google**: in the Google Cloud console create a *Web application* OAuth client and add your app's origin (for example
+  `https://app.example.com` and `http://localhost:5173`) under *Authorized JavaScript origins*. Google draws the button.
+- **Microsoft**: in Entra ID register an app, add the platform *Single-page application* with the redirect URI
+  `<app origin>/auth/callback/microsoft`, and let it sign in the account types you chose for the tenant setting. The app does
+  the authorization-code flow with PKCE itself (no secret, no extra script).
+
+An account that has two-factor on continues at the code step on the sign-in page after a Google or Microsoft sign-in. That step
+looks the account up by the email in the provider's token, so it works as long as the account's email is still that one.
+
 ## Content-Security-Policy
 
 The app has no inline scripts (the theme/language boot script is `public/boot.js`), so a strict policy works. Send this
@@ -141,6 +176,15 @@ Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'
 
 (`style-src-attr` is needed for the inline `style` attributes on avatars and the dial. Drop the API origin from
 `connect-src` if the API is served from the same origin.) Also run `npm audit` in CI and avoid third-party scripts.
+
+If you turn on social sign-in, add only the parts for the providers you enabled:
+
+- **Google** (Google Identity Services loads one script and draws the button in a frame):
+  `script-src 'self' https://accounts.google.com/gsi/client`, `style-src 'self' https://accounts.google.com/gsi/style`,
+  `connect-src ... https://accounts.google.com/gsi/`, `frame-src https://accounts.google.com/gsi/`. This is the only
+  third-party script the app can load, and only on the sign-in and sign-up pages. If you send `Cross-Origin-Opener-Policy`,
+  use `same-origin-allow-popups`, or Google's pop-up cannot reply.
+- **Microsoft** (no script; the app exchanges the code itself): `connect-src ... https://login.microsoftonline.com`.
 
 ## Architecture
 
@@ -195,16 +239,12 @@ The client was verified against the .NET source rather than only the OpenAPI fil
 - **Rate limiting**: auth endpoints (including refresh) allow 10 calls a minute per IP and answer `429` with no body.
   A `429` during session restore does not sign the user out. People behind one shared IP (an office, mobile carrier NAT)
   share that budget.
-- **Idempotency**: create calls send an `Idempotency-Key` header, as the backend documents for create actions.
-  No endpoint enforces it yet.
+- **Idempotency**: only the creates that move money or prices (readings, recharges, tariffs) send an `Idempotency-Key`, because the API requires it only there. Creating a property or an invitation does not.
+  The API commits the create and its replay response together.
 - **Phone-only sign-in on the 2FA step** works: the backend ignores an empty email when a phone is given.
 
-## Backend issue to fix
-
-`POST /auth/reset-password` validates `email` as a required valid address even when the person is resetting by phone
-(`ResetPasswordValidator` applies `ValidEmail()` unconditionally), so **phone-based reset fails with a validation error**
-while `forgot-password` accepts a phone. Mirror `ForgotPasswordValidator` (validate the email only when no phone is
-given). Until then, password reset works by email only.
+Password reset supports email and confirmed phone numbers. The web app sends the identifier entered at the request
+step with the reset code.
 
 ## Electricity: what to verify
 

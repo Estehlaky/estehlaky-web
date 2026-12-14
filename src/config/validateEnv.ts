@@ -12,6 +12,12 @@ export interface AppConfig {
   apiBaseUrl: string;
   /** Show a small stage badge in the UI. On by default everywhere except production. */
   showEnvBadge: boolean;
+  /** OAuth client id for "Continue with Google". Empty switches the button off. */
+  googleClientId: string;
+  /** Application (client) id for "Continue with Microsoft". Empty switches the button off. */
+  microsoftClientId: string;
+  /** "common", "organizations", "consumers" or one tenant id. Must match the API's ExternalAuth:Microsoft:TenantId. */
+  microsoftTenantId: string;
 }
 
 export interface EnvResult {
@@ -88,6 +94,22 @@ export function validateEnv(raw: Raw, mode?: string): EnvResult {
     errors.push(`VITE_SHOW_ENV_BADGE must be "true" or "false" (got "${badgeRaw}").`);
   }
 
+  // --- social sign-in (public identifiers, never secrets; they must equal the API's ExternalAuth settings)
+  const googleClientId = (raw.VITE_GOOGLE_CLIENT_ID ?? '').trim();
+  if (googleClientId && !/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(googleClientId)) {
+    errors.push('VITE_GOOGLE_CLIENT_ID does not look like a Google client id (it ends with .apps.googleusercontent.com).');
+  }
+  const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const microsoftClientId = (raw.VITE_MICROSOFT_CLIENT_ID ?? '').trim();
+  if (microsoftClientId && !guid.test(microsoftClientId)) {
+    errors.push('VITE_MICROSOFT_CLIENT_ID must be the Application (client) ID from the Entra app registration, a GUID.');
+  }
+  const tenant = (raw.VITE_MICROSOFT_TENANT_ID ?? '').trim();
+  if (tenant && !['common', 'organizations', 'consumers'].includes(tenant) && !guid.test(tenant)) {
+    errors.push('VITE_MICROSOFT_TENANT_ID must be "common", "organizations", "consumers" or a tenant id (a GUID).');
+  }
+  const microsoftTenantId = tenant || 'common';
+
   // --- dev proxy (only read by the dev server, but a typo should still be reported)
   const proxy = raw.VITE_DEV_PROXY_TARGET?.trim();
   if (proxy) {
@@ -98,5 +120,5 @@ export function validateEnv(raw: Raw, mode?: string): EnvResult {
     }
   }
 
-  return { env: { appEnv, apiBaseUrl, showEnvBadge }, errors, warnings };
+  return { env: { appEnv, apiBaseUrl, showEnvBadge, googleClientId, microsoftClientId, microsoftTenantId }, errors, warnings };
 }

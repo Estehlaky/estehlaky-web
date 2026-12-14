@@ -19,6 +19,12 @@ export function errorMessage(err: unknown, t: TFunction): string {
       return t('errors.alreadyVerified');
     case 'Auth.ExternalAccountConflict':
       return t('errors.externalConflict');
+    case 'Auth.ExternalProviderNotConfigured':
+      return t('errors.externalNotConfigured');
+    case 'Auth.InvalidExternalToken':
+      return t('errors.externalInvalid');
+    case 'Auth.ExternalEmailMissing':
+      return t('errors.externalEmailMissing');
     case 'Auth.InvalidTwoFactorCode':
     case 'Auth.InvalidEmailChangeCode':
     case 'Auth.InvalidResetOtp':
@@ -51,8 +57,32 @@ export function errorMessage(err: unknown, t: TFunction): string {
     case 'Auth.Forbidden':
     case 'Property.Forbidden':
       return t('errors.forbidden');
+    case 'Auth.LastAdministrator':
+      return t('errors.lastAdministrator');
+    case 'Role.NotFound':
+      return t('errors.roleNotFound');
+    case 'Role.UserNotFound':
+      return t('errors.roleUserNotFound');
+    case 'Role.NotAMember':
+      return t('errors.roleNotAMember');
+    case 'Role.NameTaken':
+      return t('errors.roleNameTaken');
+    case 'Role.AlreadyMember':
+      return t('errors.roleAlreadyMember');
+    case 'Role.BuiltInProtected':
+      return t('errors.roleBuiltIn');
+    case 'Role.LastAdmin':
+      return t('errors.roleLastAdmin');
+    case 'Role.InvalidName':
+    case 'Role.ReservedName':
+      return t('errors.roleInvalidName');
+    case 'Role.AdminRequired':
+      return t('errors.forbidden');
+    case 'Tariff.NotFound':
+      return t('errors.tariffNotFound');
     case 'General.NotFound':
     case 'Property.NotFound':
+    case 'Meter.NotFound':
       return t('errors.notFound');
     case 'Concurrency.Conflict':
     case 'Property.InvalidVersion':
