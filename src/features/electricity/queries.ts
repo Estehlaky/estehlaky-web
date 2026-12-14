@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { electricityApi } from '@/api/electricity';
-import type { ApplianceInput, CreateMeterInput, PageParams, ReadingInput, RechargeInput } from '@/api/types';
+import { pricingApi } from '@/api/pricing';
+import type { AnalyticsParams, ApplianceInput, CreateMeterInput, PageParams, ReadingInput, RechargeInput } from '@/api/types';
 
 export const elKeys = {
   root: ['electricity'] as const,
@@ -10,6 +11,8 @@ export const elKeys = {
   readings: (id: string, p: PageParams) => ['electricity', 'meter', id, 'readings', p] as const,
   recent: (id: string) => ['electricity', 'meter', id, 'readings', 'recent'] as const,
   recharges: (id: string, p: PageParams) => ['electricity', 'meter', id, 'recharges', p] as const,
+  analytics: (id: string, range?: AnalyticsParams) => ['electricity', 'meter', id, 'analytics', range] as const,
+  estimate: (id: string, kwh: number) => ['electricity', 'meter', id, 'estimate', kwh] as const,
   month: (id: string, from: string) => ['electricity', 'meter', id, 'recharges', 'month', from] as const,
 };
 
@@ -47,6 +50,24 @@ export const useMonthRecharges = (id: string, from: string, enabled: boolean) =>
     queryKey: elKeys.month(id, from),
     queryFn: () => electricityApi.recharges(id, { from, page: 1, pageSize: 100 }),
     enabled,
+  });
+
+/** Consumption and cost for a period; any entry change on the meter refreshes it. */
+export const useAnalytics = (id: string, range?: AnalyticsParams, enabled = true) =>
+  useQuery({
+    queryKey: elKeys.analytics(id, range),
+    queryFn: () => pricingApi.analytics(id, range),
+    enabled,
+    retry: false,
+  });
+
+/** What `kwh` would cost on this meter. Only runs once the person has asked (kwh is null until then). */
+export const useEstimate = (id: string, kwh: number | null) =>
+  useQuery({
+    queryKey: elKeys.estimate(id, kwh ?? -1),
+    queryFn: () => pricingApi.estimate(id, kwh ?? 0),
+    enabled: kwh !== null,
+    retry: false,
   });
 
 /** Meter-level changes refresh everything electricity; entry-level changes refresh just that meter. */
