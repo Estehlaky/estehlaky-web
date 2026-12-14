@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { AppRole, useHasRole } from '@/auth/useRoles';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Building2, LogOut, Menu as MenuIcon, UserRound, X } from 'lucide-react';
+import { Building2, LogOut, Menu as MenuIcon, Receipt, ShieldCheck, UserRound, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth, useUser } from '@/auth/AuthContext';
 import { useProperties } from '@/features/properties/queries';
@@ -13,6 +14,7 @@ import { LanguageToggle, ThemeToggle } from './Toggles';
 
 export function AppShell() {
   const { t } = useTranslation();
+  const isAdmin = useHasRole(AppRole.Admin);
   const user = useUser();
   const { signOut } = useAuth();
   const navigate = useNavigate();
@@ -52,6 +54,16 @@ export function AppShell() {
             <Building2 size={18} aria-hidden="true" />
             {t('nav.properties')}
           </NavLink>
+          <NavLink to="/tariffs" className="nav-link">
+            <Receipt size={18} aria-hidden="true" />
+            {t('nav.tariffs')}
+          </NavLink>
+          {isAdmin && (
+            <NavLink to="/admin" className="nav-link">
+              <ShieldCheck size={18} aria-hidden="true" />
+              {t('nav.admin')}
+            </NavLink>
+          )}
           <NavLink to="/account" className="nav-link">
             <UserRound size={18} aria-hidden="true" />
             {t('nav.account')}

@@ -54,6 +54,8 @@ export function PropertyLayout() {
   const tabs = [
     { to: 'members', label: t('properties.tabs.members') },
     { to: 'electricity', label: t('properties.tabs.electricity') },
+    { to: 'water', label: t('volume.water') },
+    { to: 'gas', label: t('volume.gas') },
     ...(canManage(property.myRole) ? [{ to: 'invitations', label: t('properties.tabs.invitations') }] : []),
     { to: 'settings', label: t('properties.tabs.settings') },
   ];
