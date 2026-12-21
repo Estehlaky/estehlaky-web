@@ -20,7 +20,7 @@ const noIndex = (): Plugin => ({
 /**
  * Stages are Vite modes: development | staging | production.
  */
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, isPreview, command }) => {
   const raw = loadEnv(mode, process.cwd(), 'VITE_');
   const { env, errors, warnings } = validateEnv(raw, mode);
 
@@ -36,6 +36,7 @@ export default defineConfig(({ mode }) => {
 
   // Browser requests go through Vite, which forwards them to the backend.
   const proxy = {
+    '/hubs': { target: raw.VITE_DEV_PROXY_TARGET || 'https://estehlaky.runasp.net', changeOrigin: true, secure: true },
     '/api': {
       target:
         raw.VITE_DEV_PROXY_TARGET || 'https://estehlaky.runasp.net',
@@ -48,7 +49,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       ...(env.appEnv === 'production' ? [] : [noIndex()]),
-      mkcert(),
+      ...(command === 'serve' && !isPreview ? [mkcert()] : []),
     ],
 
     resolve: {
@@ -66,7 +67,7 @@ export default defineConfig(({ mode }) => {
     server: {
       host: 'localhost',
       port: 5173,
-      https: {},
+      https: isPreview ? undefined : {},
       proxy,
     },
 

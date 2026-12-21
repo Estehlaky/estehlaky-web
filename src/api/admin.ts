@@ -10,7 +10,7 @@ const role = (r: RoleDto): RoleDto => ({ ...r, memberCount: num(r.memberCount) }
 export const adminApi = {
   roles: async () => (await request<RoleDto[]>(`${base}/roles`)).map(role),
   createRole: async (name: string) => role(await request<RoleDto>(`${base}/roles`, { method: 'POST', body: { name } })),
-  /** Deletes the role together with every membership of it. Admin and User cannot be deleted. */
+  /** Deletes the role together with every membership of it. Built-in roles cannot be deleted. */
   deleteRole: (roleId: string) => request<void>(`${base}/roles/${roleId}`, { method: 'DELETE' }),
 
   members: async (roleId: string, page: number, pageSize: number) =>

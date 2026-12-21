@@ -57,6 +57,7 @@ export function PropertyLayout() {
     { to: 'water', label: t('volume.water') },
     { to: 'gas', label: t('volume.gas') },
     ...(canManage(property.myRole) ? [{ to: 'invitations', label: t('properties.tabs.invitations') }] : []),
+    { to: `/planning?resource=${property.id}`, label: t('nav.planning') },
     { to: 'settings', label: t('properties.tabs.settings') },
   ];
 

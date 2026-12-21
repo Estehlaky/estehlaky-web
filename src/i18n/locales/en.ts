@@ -28,6 +28,9 @@ const en = {
   },
 
   nav: {
+    senderInfo: 'Members can send announcements to all accounts, schedule messages and manage their own history.',
+    accountId: 'Account ID',
+    planning: 'Planning', inbox: 'Notifications',
     main: 'Main navigation',
     properties: 'Properties',
     account: 'Account',
@@ -97,7 +100,7 @@ const en = {
     roleNotAMember: 'This person does not hold this role.',
     roleNameTaken: 'A role with this name already exists.',
     roleAlreadyMember: 'This person already holds this role.',
-    roleBuiltIn: 'Admin and User are built in and cannot be deleted.',
+    roleBuiltIn: 'Admin, User and NotificationSender are built in and cannot be deleted.',
     roleLastAdmin: 'The last administrator cannot lose the Admin role.',
     roleInvalidName: 'This role name is not allowed. Choose another one.',
     invalidCredentials: 'The email, phone or password is incorrect.',
@@ -252,6 +255,7 @@ const en = {
   },
 
   invitations: {
+    recipient: 'Recipient account ID (optional)',
     createTitle: 'Invite someone',
     createBody: 'Create a single-use code and share it yourself, for example in a message. Codes expire after 7 days.',
     role: 'Role they will get',
@@ -507,7 +511,7 @@ const en = {
         hint: 'Letters, digits, ".", "_" or "-", starting with a letter. No spaces. It cannot be renamed later.',
         length: 'Use {{min}} to {{max}} characters.',
         characters: 'Start with a letter, then use only letters, digits, ".", "_" or "-". No spaces.',
-        reserved: 'This name is reserved (Admin, User, Owner, Manager, Tenant and Viewer). Choose another one.',
+        reserved: 'This name is reserved (Admin, User, NotificationSender, Owner, Manager, Tenant and Viewer). Choose another one.',
         submit: 'Create role',
         done: 'Role created.',
       },
@@ -518,7 +522,7 @@ const en = {
         withMembers: '{{count}} people hold this role. They lose it at once; their other roles stay.',
         confirm: 'Delete role',
         done: 'Role deleted.',
-        builtInNote: 'Admin and User are built in and cannot be deleted.',
+        builtInNote: 'Admin, User and NotificationSender are built in and cannot be deleted.',
       },
       members: {
         title: 'People with this role',

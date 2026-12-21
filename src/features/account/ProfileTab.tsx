@@ -6,6 +6,7 @@ import type { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import { meApi } from '@/api/me';
 import { useAuth, useUser } from '@/auth/AuthContext';
+import { CopyButton } from '@/components/ui/CopyButton';
 import { Button } from '@/components/ui/Button';
 import { SelectField, TextField } from '@/components/ui/Fields';
 import { Alert } from '@/components/ui/feedback';
@@ -60,6 +61,7 @@ export function ProfileTab() {
     <div className="stack-lg">
       <section className="panel">
         <h2>{t('account.profile.title')}</h2>
+        <div className="row"><span>{t('nav.accountId')}</span><bdi className="muted">{user.id}</bdi><CopyButton value={user.id}/></div>
         <form
           className="stack"
           noValidate

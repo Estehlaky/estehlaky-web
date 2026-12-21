@@ -42,12 +42,12 @@ export const authApi = {
 
   forgotPassword: (identifier: string) => {
     const { email, phone } = splitIdentifier(identifier);
-    return post<void>('/forgot-password', { email: email ?? '', phone });
+    return post<void>('/forgot-password', { email, phone });
   },
 
   resetPassword: (identifier: string, otp: string, newPassword: string) => {
     const { email, phone } = splitIdentifier(identifier);
-    return post<void>('/reset-password', { email: email ?? '', phone, otp, newPassword });
+    return post<void>('/reset-password', { email, phone, otp, newPassword });
   },
 
   changePassword: (currentPassword: string, newPassword: string) =>

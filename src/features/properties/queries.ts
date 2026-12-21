@@ -90,7 +90,7 @@ export function useTransferOwnership(id: string) {
 
 export function useCreateInvitation(id: string) {
   const invalidate = useInvalidate();
-  return useMutation({ mutationFn: (role: PropertyRole) => propertiesApi.createInvitation(id, role), onSuccess: invalidate });
+  return useMutation({ mutationFn: ({role, recipientId}: {role: PropertyRole; recipientId?: string}) => propertiesApi.createInvitation(id, role, recipientId), onSuccess: invalidate });
 }
 
 export function useCancelInvitation(id: string) {

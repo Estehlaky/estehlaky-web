@@ -54,6 +54,7 @@ export function MeterLayout() {
     { to: 'readings', label: t('electricity.tabs.readings') },
     ...(prepaid ? [{ to: 'recharges', label: t('electricity.tabs.recharges') }] : []),
     { to: 'appliances', label: t('electricity.tabs.appliances') },
+    { to: `/planning?resource=${meter.id}`, label: t('nav.planning') },
     { to: 'analytics', label: t('electricity.tabs.analytics') },
     { to: 'pricing', label: t('electricity.tabs.pricing') },
     { to: 'settings', label: t('electricity.tabs.settings') },
