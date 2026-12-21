@@ -37,6 +37,7 @@ export function RoleMembers({ role, onDeleteRole }: { role: RoleDto; onDeleteRol
       </div>
       {role.isBuiltIn && <p className="muted">{t('admin.roles.delete.builtInNote')}</p>}
 
+      {role.name.toLowerCase() === 'notificationsender' && <Alert tone="info">{t('nav.senderInfo')}</Alert>}
       {error && <Alert>{error}</Alert>}
 
       <UserPicker

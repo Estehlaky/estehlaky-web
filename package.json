@@ -12,11 +12,13 @@
     "preview": "vite preview --mode production",
     "preview:staging": "vite preview --mode staging",
     "typecheck": "tsc -b",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "^5.2.5",
     "@hookform/resolvers": "^5.1.1",
+    "@microsoft/signalr": "^10.0.11",
     "@tanstack/react-query": "^5.80.0",
     "i18next": "^27.2.11",
     "lucide-react": "^0.511.0",

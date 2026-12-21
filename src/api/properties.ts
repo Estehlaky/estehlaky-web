@@ -29,9 +29,9 @@ export const propertiesApi = {
 
   invitations: async (id: string) =>
     (await request<InvitationDto[]>(`${base}/${id}/invitations`)).map(normalizeInvitation),
-  createInvitation: async (id: string, role: PropertyRole) =>
+  createInvitation: async (id: string, role: PropertyRole, recipientId?: string) =>
     normalizeInvitationCreated(
-      await request<InvitationCreatedDto>(`${base}/${id}/invitations`, { method: 'POST', body: { role } }),
+      await request<InvitationCreatedDto>(`${base}/${id}/invitations`, { method: 'POST', body: { role, recipientId } }),
     ),
   cancelInvitation: (id: string, invitationId: string) =>
     request<void>(`${base}/${id}/invitations/${invitationId}`, { method: 'DELETE' }),

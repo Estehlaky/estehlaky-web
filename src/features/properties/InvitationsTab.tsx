@@ -7,7 +7,7 @@ import { PropertyRole } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { Dialog, DialogActions } from '@/components/ui/Dialog';
-import { SelectField } from '@/components/ui/Fields';
+import { SelectField, TextField } from '@/components/ui/Fields';
 import { Alert, EmptyState, ErrorState, ListSkeleton } from '@/components/ui/feedback';
 import { RoleBadge, useRoleLabels } from '@/components/ui/RoleBadge';
 import { useToast } from '@/components/ui/Toast';
@@ -49,7 +49,8 @@ function InvitationsPanel({ property }: { property: PropertyDto }) {
           className="invite-form"
           onSubmit={(e) => {
             e.preventDefault();
-            create.mutate(role, {
+            const recipientId = String(new FormData(e.currentTarget).get('recipientId') ?? '').trim() || undefined;
+            create.mutate({role, recipientId}, {
               onSuccess: setCreated,
               onError: (err) => toast.error(errorMessage(err, t)),
             });
@@ -62,6 +63,7 @@ function InvitationsPanel({ property }: { property: PropertyDto }) {
               </option>
             ))}
           </SelectField>
+          <TextField name="recipientId" label={t('invitations.recipient')} dir="ltr" pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"/>
           <Button type="submit" icon={<Ticket size={16} aria-hidden="true" />} loading={create.isPending}>
             {t('invitations.create')}
           </Button>

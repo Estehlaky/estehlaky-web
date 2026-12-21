@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AppRole, useHasRole } from '@/auth/useRoles';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Building2, LogOut, Menu as MenuIcon, Receipt, ShieldCheck, UserRound, X } from 'lucide-react';
+import { useUnread } from '@/features/updates/hooks';
+import { Bell, ChartNoAxesCombined, Building2, LogOut, Menu as MenuIcon, Receipt, ShieldCheck, UserRound, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth, useUser } from '@/auth/AuthContext';
 import { useProperties } from '@/features/properties/queries';
@@ -14,6 +15,7 @@ import { LanguageToggle, ThemeToggle } from './Toggles';
 
 export function AppShell() {
   const { t } = useTranslation();
+  const unread = useUnread();
   const isAdmin = useHasRole(AppRole.Admin);
   const user = useUser();
   const { signOut } = useAuth();
@@ -53,6 +55,13 @@ export function AppShell() {
           <NavLink to="/properties" end className="nav-link">
             <Building2 size={18} aria-hidden="true" />
             {t('nav.properties')}
+          </NavLink>
+          <NavLink to="/planning" className="nav-link">
+            <ChartNoAxesCombined size={18} aria-hidden="true" />{t('nav.planning')}
+          </NavLink>
+          <NavLink to="/notifications" className="nav-link">
+            <Bell size={18} aria-hidden="true" />{t('nav.inbox')}
+            {unread > 0 && <span className="up-count">{unread > 99 ? '99+' : unread}</span>}
           </NavLink>
           <NavLink to="/tariffs" className="nav-link">
             <Receipt size={18} aria-hidden="true" />
@@ -101,6 +110,9 @@ export function AppShell() {
             <MenuIcon size={20} aria-hidden="true" />
           </IconButton>
           <div className="topbar-spacer" />
+          <NavLink to="/notifications" className="up-bell" aria-label={t('nav.inbox') + ' (' + unread + ')'}>
+            <Bell size={19}/>{unread > 0 && <span aria-hidden="true"/>}
+          </NavLink>
           <EnvBadge />
           <LanguageToggle />
           <ThemeToggle />

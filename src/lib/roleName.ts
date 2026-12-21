@@ -3,7 +3,7 @@ export const ROLE_NAME_MIN = 2;
 export const ROLE_NAME_MAX = 50;
 
 /** Built-in role names and property role names: a new role may not take them. */
-const RESERVED = ['admin', 'user', 'owner', 'manager', 'tenant', 'viewer'];
+const RESERVED = ['admin', 'user', 'notificationsender', 'owner', 'manager', 'tenant', 'viewer'];
 
 export type RoleNameProblem = 'length' | 'characters' | 'reserved';
 

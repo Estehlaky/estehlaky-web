@@ -30,6 +30,9 @@ const ar: typeof en = {
   },
 
   nav: {
+    senderInfo: 'يمكن للأعضاء إرسال إعلانات لجميع الحسابات وجدولة الرسائل وإدارة سجلهم الخاص.',
+    accountId: 'معرّف الحساب',
+    planning: 'التخطيط', inbox: 'الإشعارات',
     main: 'القائمة الرئيسية',
     properties: 'العقارات',
     account: 'الحساب',
@@ -120,7 +123,7 @@ const ar: typeof en = {
     roleNotAMember: 'هذا الشخص لا يملك هذا الدور.',
     roleNameTaken: 'يوجد دور بهذا الاسم بالفعل.',
     roleAlreadyMember: 'هذا الشخص يملك هذا الدور بالفعل.',
-    roleBuiltIn: 'الدوران Admin وUser أساسيان ولا يمكن حذفهما.',
+    roleBuiltIn: 'الأدوار Admin وUser وNotificationSender أساسية ولا يمكن حذفها.',
     roleLastAdmin: 'لا يمكن سحب دور Admin من آخر مسؤول.',
     roleInvalidName: 'اسم الدور هذا غير مسموح. اختر اسمًا آخر.',
   },
@@ -254,6 +257,7 @@ const ar: typeof en = {
   },
 
   invitations: {
+    recipient: 'معرّف حساب المدعو (اختياري)',
     createTitle: 'ادعُ شخصًا',
     createBody: 'أنشئ كودًا لمرة واحدة وشاركه بنفسك، مثلًا في رسالة. تنتهي صلاحية الكود بعد 7 أيام.',
     role: 'الدور الذي سيحصل عليه',
@@ -509,7 +513,7 @@ const ar: typeof en = {
         hint: 'حروف إنجليزية وأرقام و"." و"_" و"-"، ويبدأ بحرف. بدون مسافات. لا يمكن تغيير الاسم لاحقًا.',
         length: 'استخدم من {{min}} إلى {{max}} حرفًا.',
         characters: 'ابدأ بحرف، ثم استخدم حروفًا وأرقامًا و"." و"_" و"-" فقط. بدون مسافات.',
-        reserved: 'هذا الاسم محجوز (Admin وUser وOwner وManager وTenant وViewer). اختر اسمًا آخر.',
+        reserved: 'هذا الاسم محجوز (Admin وUser وNotificationSender وOwner وManager وTenant وViewer). اختر اسمًا آخر.',
         submit: 'إنشاء الدور',
         done: 'تم إنشاء الدور.',
       },
@@ -520,7 +524,7 @@ const ar: typeof en = {
         withMembers: '{{count}} شخص يملكون هذا الدور. سيفقدونه فورًا، وتبقى أدوارهم الأخرى.',
         confirm: 'حذف الدور',
         done: 'تم حذف الدور.',
-        builtInNote: 'الدوران Admin وUser أساسيان ولا يمكن حذفهما.',
+        builtInNote: 'الأدوار Admin وUser وNotificationSender أساسية ولا يمكن حذفها.',
       },
       members: {
         title: 'أصحاب هذا الدور',

@@ -95,6 +95,7 @@ export function VolumeMeterLayout({ utility }: { utility: VolumeUtility }) {
   const tabs = [
     { to: 'readings', label: t('volume.readings') },
     ...(meter.billingMode === 'Prepaid' ? [{ to: 'recharges', label: t('volume.recharges') }] : []),
+    { to: `/planning?resource=${meter.id}`, label: t('nav.planning') },
     { to: 'analytics', label: t('electricity.tabs.analytics') },
     { to: 'pricing', label: t('volume.pricing') },
     ...(canManage(property.myRole) ? [{ to: 'settings', label: t('properties.tabs.settings') }] : []),

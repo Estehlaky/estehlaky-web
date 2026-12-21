@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { Navigate, RouterProvider, createBrowserRouter } from 'react-router-dom';
 import { AuthLayout } from '@/components/layout/AuthLayout';
+import { Notifications } from '@/features/updates/Notifications';
+import { Planning } from '@/features/updates/Planning';
 import { AppShell } from '@/components/layout/AppShell';
 import { NotFound } from '@/components/layout/NotFound';
 import { PublicOnly, RequireAuth } from '@/components/layout/RouteGuards';
@@ -61,6 +63,9 @@ export function App() {
               element: <AppShell />,
               children: [
                 { path: '/', element: <Navigate to="/properties" replace /> },
+                { path: '/notifications', element: <Navigate to="/notifications/inbox" replace /> },
+                { path: '/notifications/:tab', element: <Notifications /> },
+                { path: '/planning', element: <Planning /> },
                 { path: '/properties', element: <PropertiesPage /> },
                 {
                   path: '/properties/:propertyId',

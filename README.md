@@ -3,16 +3,18 @@
 A bilingual (Arabic RTL / English LTR) web client for the **Estehlaky API v1**, built with
 Vite, React 19 and TypeScript (strict).
 
+See [the notifications and planning setup guide](WEB-SETUP.md) for the latest screens, permissions, API setup and deployment.
+
 ## Quick start
 
 ```bash
-npm install
-npm run dev              # development stage, http://localhost:3000
+npm ci
+npm run dev              # development stage, https://localhost:5173
 ```
 
 | Script                    | Stage       | What it does                                          |
 | ------------------------- | ----------- | ----------------------------------------------------- |
-| `npm run dev`             | development | Dev server, `/api` proxied to the backend             |
+| `npm run dev`             | development | Dev server, direct API or optional proxy             |
 | `npm run dev:staging`     | staging     | Dev server using the staging settings                 |
 | `npm run build`           | production  | Type-check, then build into `dist/`                   |
 | `npm run build:staging`   | staging     | Type-check, then build into `dist-staging/`           |
@@ -80,7 +82,7 @@ Variables set in your CI or hosting pipeline also work, provided their names sta
 | `VITE_APP_ENV` | `development` \| `staging` \| `production`. Must match the mode, or the build fails (this stops a staging build picking up production values). |
 | `VITE_API_BASE_URL` | API origin, no path, no trailing slash. Empty or `/` means same origin. **Required for staging and production**, and production must be `https`. |
 | `VITE_SHOW_ENV_BADGE` | Show a stage badge in the UI. Default: on except in production. |
-| `VITE_DEV_PROXY_TARGET` | Development only: where the dev server forwards `/api`. |
+| `VITE_DEV_PROXY_TARGET` | Development only: where the dev server forwards `/api` and `/hubs`. |
 
 **Guard rails.** The rules live in `src/config/validateEnv.ts` and run in two places:
 
@@ -96,8 +98,8 @@ outside production, the stage badge appears (hover it for the version), and each
 
 **Running against the right API**
 
-- *Development*: leave `VITE_API_BASE_URL` empty. The Vite dev server (port 3000, the origin in the API's development CORS
-  list) proxies `/api` to `VITE_DEV_PROXY_TARGET`, so no CORS setup is needed.
+- *Development*: leave `VITE_API_BASE_URL` empty. The Vite dev server (port 5173, the origin in the API's development CORS
+  list) proxies `/api` and `/hubs` to `VITE_DEV_PROXY_TARGET`, so no CORS setup is needed.
 - *Dev server against staging*: create `.env.staging.local` with `VITE_API_BASE_URL=` and
   `VITE_DEV_PROXY_TARGET=https://<your staging api>`, then `npm run dev:staging`.
 - *Deployed stages*: the browser calls the API directly, so the API must allow the app's origin
@@ -134,7 +136,7 @@ What must be true on the server and in your hosting:
    console when it detects this. `*.runasp.net` is a public suffix, so two hosts there are *different sites*: attach a custom
    domain to the API before going to production.
 
-Locally the dev server proxies `/api`, so everything is same-origin and the cookie works (use Chrome or Firefox; Safari does not
+Locally the dev server proxies `/api` and `/hubs`, so everything is same-origin and the cookie works (use Chrome or Firefox; Safari does not
 store `Secure` cookies on `http://localhost`).
 
 **Troubleshooting:** if the console shows *"The API returned the refresh token in the response body"*, the API has not been updated:
