@@ -14,6 +14,7 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errorMessage';
 import { applyServerFieldErrors } from '@/lib/formErrors';
 import { normalizePhone } from '@/lib/phone';
+import { applyAppearance, rememberChoice, themeName } from '@/lib/appearance';
 import { profileSchema } from '@/lib/schemas';
 import { ContactsPanel } from './ContactsPanel';
 
@@ -37,6 +38,7 @@ export function ProfileTab() {
     defaultValues: {
       fullName: user.fullName ?? '',
       phoneNumber: user.phone ?? '',
+      theme: themeName(user.theme),
       language: user.preferredLanguage === 'en' ? 'en' : 'ar',
     },
   });
@@ -44,8 +46,11 @@ export function ProfileTab() {
   const save = useMutation({
     mutationFn: (v: Values) =>
       // An empty string clears the phone number; the API only accepts it without spaces or dashes.
-      meApi.updateProfile({ fullName: v.fullName, phoneNumber: normalizePhone(v.phoneNumber), language: v.language }),
+      meApi.updateProfile({ fullName: v.fullName, phoneNumber: normalizePhone(v.phoneNumber), language: v.language, theme: v.theme }),
     onSuccess: (result, v) => {
+      // Saving a name or phone must leave the browser's local display choices intact.
+      if (v.language !== user.preferredLanguage) rememberChoice(user.id, 'language');
+      if (v.theme !== themeName(user.theme)) rememberChoice(user.id, 'theme');
       // The API documents a token pair but returns just the user; accept either so a session is never corrupted.
       if ('accessToken' in result) signIn(result);
       else updateUser(result);
@@ -53,7 +58,7 @@ export function ProfileTab() {
       toast.success(t('account.profile.saved'));
     },
     onError: (err) => {
-      if (!applyServerFieldErrors(err, setError, ['fullName', 'phoneNumber', 'language'])) setFormError(errorMessage(err, t));
+      if (!applyServerFieldErrors(err, setError, ['fullName', 'phoneNumber', 'language', 'theme'])) setFormError(errorMessage(err, t));
     },
   });
 
@@ -81,14 +86,25 @@ export function ProfileTab() {
             error={errors.phoneNumber?.message}
             {...register('phoneNumber')}
           />
-          <SelectField label={t('account.profile.language')} hint={t('account.profile.languageHint')} {...register('language')}>
+          <SelectField label={t('account.profile.language')} error={errors.language?.message} hint={t('account.profile.languageHint')} {...register('language')}>
             <option value="ar">العربية</option>
             <option value="en">English</option>
           </SelectField>
-          <div>
+          <SelectField label={t('account.profile.appearance')} hint={t('account.profile.appearanceHint')}
+            error={errors.theme?.message} {...register('theme')}>
+            <option value="system">{t('account.profile.system')}</option>
+            <option value="light">{t('account.profile.light')}</option>
+            <option value="dark">{t('account.profile.dark')}</option>
+          </SelectField>
+          <div className="row">
             <Button type="submit" loading={save.isPending} disabled={!isDirty}>
               {t('common.save')}
             </Button>
+            <Button variant="ghost" disabled={save.isPending} onClick={() => {
+              rememberChoice(user.id, 'language');
+              rememberChoice(user.id, 'theme');
+              applyAppearance(user);
+            }}>{t('account.profile.useDefaults')}</Button>
           </div>
         </form>
       </section>

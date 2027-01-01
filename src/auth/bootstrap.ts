@@ -20,7 +20,7 @@ export interface BootDeps {
  *   1. A valid access token from this tab: just ask who the user is. No refresh, so the refresh cookie is not rotated.
  *   2. No usable token but a session exists: refresh once through the cookie.
  *   3. Otherwise: signed out.
- * A network failure is rethrown so the caller can show the signed-out screen without forgetting the session.
+ * A network failure is rethrown so the caller can retry without forgetting the session or the requested URL.
  */
 export async function bootstrapSession(d: BootDeps): Promise<BootResult> {
   if (d.restore()) {

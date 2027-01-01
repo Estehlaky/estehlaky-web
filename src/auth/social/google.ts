@@ -24,11 +24,17 @@ export function loadGoogleIdentity(): Promise<void> {
     script.src = SCRIPT_URL;
     script.async = true;
     script.defer = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
+    const timeout = window.setTimeout(fail, 30000);
+    function fail() {
+      window.clearTimeout(timeout);
       loading = null; // a later visit may try again (the network may have been down)
       script.remove();
       reject(new Error('Google sign-in could not be loaded.'));
+    }
+    script.onerror = fail;
+    script.onload = () => {
+      window.clearTimeout(timeout);
+      resolve();
     };
     document.head.appendChild(script);
   });
