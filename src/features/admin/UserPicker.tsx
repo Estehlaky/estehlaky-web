@@ -23,8 +23,8 @@ export function UserPicker({
   const { t } = useTranslation();
   const [text, setText] = useState('');
   const search = useDebounced(text.trim(), 300);
-  const enabled = search.length >= MIN_CHARS;
-  const results = useUserSearch(search, 1, 8, enabled);
+  const enabled = search === text.trim() && search.length >= MIN_CHARS;
+  const results = useUserSearch(text.trim(), 1, 8, enabled);
 
   return (
     <div className="stack">

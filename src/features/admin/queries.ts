@@ -23,9 +23,10 @@ export const useRoleMembers = (roleId: string, page: number, pageSize = 20) =>
 export const useUserSearch = (search: string, page: number, pageSize: number, enabled = true) =>
   useQuery({
     queryKey: adminKeys.users(search, page, pageSize),
-    queryFn: () => adminApi.users(search, page, pageSize),
+    queryFn: ({ signal }) => adminApi.users(search, page, pageSize, signal),
     enabled,
-    placeholderData: keepPreviousData,
+    // A previous search must never expose a selectable stale user.
+    gcTime: 0,
   });
 
 export const useAuditLogs = (filter: AuditFilter, page: number, pageSize = 25) =>

@@ -21,7 +21,8 @@ export function UsersTab() {
   const [text, setText] = useState('');
   const [page, setPage] = useState(1);
   const search = useDebounced(text.trim(), 300);
-  const users = useUserSearch(search, page, PAGE_SIZE);
+  const settled = search === text.trim();
+  const users = useUserSearch(text.trim(), page, PAGE_SIZE, settled);
   // Kept by id and read from the live list, so the dialog shows the roles as they are after every change.
   const [managingId, setManagingId] = useState<string | null>(null);
   const managing = users.data?.items.find((u) => u.id === managingId) ?? null;
@@ -45,7 +46,7 @@ export function UsersTab() {
         }}
       />
 
-      {users.isPending ? (
+      {!settled || users.isPending ? (
         <ListSkeleton rows={3} />
       ) : users.isError ? (
         <ErrorState message={errorMessage(users.error, t)} onRetry={() => void users.refetch()} />
