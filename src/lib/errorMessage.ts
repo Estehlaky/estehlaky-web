@@ -5,6 +5,11 @@ import { ApiError } from '@/api/errors';
 export function errorMessage(err: unknown, t: TFunction): string {
   if (!(err instanceof ApiError)) return t('errors.generic');
 
+  if (err.uncertain) return t('errors.unconfirmed');
+  if (err.failure === 'offline') return t('errors.offline');
+  if (err.failure === 'timeout' || err.status === 408) return t('errors.timeout');
+  if (err.failure === 'response') return t('errors.incomplete');
+
   switch (err.code) {
     case 'Auth.InvalidCredentials':
       return t('errors.invalidCredentials');

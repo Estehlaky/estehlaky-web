@@ -1,3 +1,4 @@
+import { getPage } from './listPage';
 import { request } from './client';
 import {
   normalizeInvitation,
@@ -10,7 +11,7 @@ import type { InvitationCreatedDto, InvitationDto, MemberDto, PropertyDto, Prope
 const base = '/api/v1/properties';
 
 export const propertiesApi = {
-  list: async () => (await request<PropertyDto[]>(base)).map(normalizeProperty),
+  list: (page: number) => getPage(base, page, normalizeProperty),
   get: async (id: string) => normalizeProperty(await request<PropertyDto>(`${base}/${id}`)),
   create: async (name: string) =>
     normalizeProperty(await request<PropertyDto>(base, { method: 'POST', body: { name } })),
@@ -18,6 +19,7 @@ export const propertiesApi = {
     normalizeProperty(await request<PropertyDto>(`${base}/${id}`, { method: 'PUT', body: { name, version } })),
   remove: (id: string) => request<void>(`${base}/${id}`, { method: 'DELETE' }),
 
+  memberPage: (id: string, page: number) => getPage(base + '/' + id + '/members', page, normalizeMember),
   members: async (id: string) => (await request<MemberDto[]>(`${base}/${id}/members`)).map(normalizeMember),
   changeRole: (id: string, userId: string, role: PropertyRole) =>
     request<void>(`${base}/${id}/members/${userId}/role`, { method: 'PUT', body: { role } }),

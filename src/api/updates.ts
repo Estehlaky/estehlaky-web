@@ -15,9 +15,14 @@ export type Notice = {
 };
 export type Limits = { warningDays: number | null; criticalDays: number | null };
 export type Rule = Limits & { muted: boolean; budget: number | null };
+export type ScopeResource = {
+  id: string; propertyId: string; propertyName: string; label: string;
+  utility: 'Property' | 'Electricity' | 'Water' | 'Gas';
+};
 export type Scopes = {
-  properties: { id: string; name: string }[];
-  meters: { id: string; propertyId: string; label: string }[];
+  items: ScopeResource[];
+  selected: ScopeResource | null;
+  hasMore: boolean;
   rules: (Rule & { resourceId: string })[];
 };
 export type Settings = {
@@ -36,17 +41,18 @@ export type Settings = {
 };
 const inbox = '/api/v1/notifications';
 export const notices = {
-  count: () => request<{ count: number }>(inbox + '/unread-count'),
-  list: (page: number, unread: boolean) =>
-    request<{ items: Notice[]; totalCount: number }>(inbox + '?page=' + page + '&pageSize=15&unreadOnly=' + unread),
-  get: (id: string) => request<Notice>(inbox + '/' + id),
+  count: (signal?: AbortSignal) => request<{ count: number }>(inbox + '/unread-count', { signal }),
+  list: (page: number, unread: boolean, signal?: AbortSignal) =>
+    request<{ items: Notice[]; totalCount: number }>(inbox + '?page=' + page + '&pageSize=15&unreadOnly=' + unread, { signal }),
+  get: (id: string, signal?: AbortSignal) => request<Notice>(inbox + '/' + id, { signal }),
   read: (id: string) => request<void>(inbox + '/' + id + '/read', { method: 'PATCH' }),
   readAll: () => request<void>(inbox + '/read-all', { method: 'PATCH' }),
   dismiss: (id: string) => request<void>(inbox + '/' + id, { method: 'DELETE' }),
-  settings: () => request<Settings>(inbox + '/preferences'),
+  settings: (signal?: AbortSignal) => request<Settings>(inbox + '/preferences', { signal }),
   save: (body: Omit<Settings, 'canSend' | 'isAdmin'>) =>
     request<void>(inbox + '/preferences', { method: 'PUT', body }),
-  scopes: () => request<Scopes>(inbox + '/scopes'),
+  scopes: (selectedId?: string, term = '', page = 1, signal?: AbortSignal) =>
+    request<Scopes>(inbox + '/scopes', { method: 'POST', body: { selectedId, term, page }, signal }),
   rule: (id: string, body: Rule) => request<void>(inbox + '/scopes/' + id, { method: 'PUT', body }),
   reset: (id: string) => request<void>(inbox + '/scopes/' + id, { method: 'DELETE' }),
   registerDevice: (token: string) =>

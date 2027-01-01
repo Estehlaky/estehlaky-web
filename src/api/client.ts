@@ -1,5 +1,7 @@
+import { newId } from '@/lib/newId';
 import { env } from '@/config/env';
-import { ApiError, parseProblem } from './errors';
+import { ApiError } from './errors';
+import { transport, type Delivery } from './transport';
 import { getDeviceId, tokens } from './tokens';
 import type { AuthResponseDto } from './types';
 
@@ -9,9 +11,13 @@ const BASE = env.apiBaseUrl;
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  download?: boolean;
   /** Set false for endpoints that must not carry (or retry with) a token. */
   auth?: boolean;
   signal?: AbortSignal;
+  /** The chat API deduplicates text posts by room, sender and clientId. */
+  chatMessage?: boolean;
+  pulse?: boolean;
   /** Set false to handle a 401 yourself instead of refreshing and retrying. */
   refreshOn401?: boolean;
   /** Send a fresh Idempotency-Key so a retried create never duplicates (the API expects it on create actions). */
@@ -54,84 +60,87 @@ async function send<T>(path: string, opts: RequestOptions): Promise<T> {
     Accept: 'application/json',
     'Accept-Language': document.documentElement.lang || 'ar',
   };
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (opts.body !== undefined && !(opts.body instanceof FormData)) headers['Content-Type'] = 'application/json';
   // CSRF guard: the API requires this header when the refresh cookie is what authorises the call (refresh and logout).
   const cookie = usesRefreshCookie(path);
   if (cookie) headers['X-Requested-With'] = 'XMLHttpRequest';
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
   if (opts.auth !== false && tokens.access) headers.Authorization = `Bearer ${tokens.access}`;
 
-  let res: Response;
-  try {
-    res = await fetch(BASE + path, {
-      method: opts.method ?? 'GET',
-      headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-      signal: opts.signal,
-      credentials: cookie ? 'include' : 'same-origin', // other calls authenticate with the bearer token alone
-    });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') throw err;
-    throw new ApiError(0);
-  }
-
-  const text = await res.text();
-  let json: unknown = null;
-  if (text) {
-    try {
-      json = JSON.parse(text);
-    } catch {
-      json = null;
-    }
-  }
-  if (!res.ok) throw parseProblem(res.status, json);
-  return unwrap<T>(json);
+  const method = opts.method ?? 'GET';
+  const delivery: Delivery = opts.pulse ? 'pulse'
+    : method === 'GET' || path === '/api/v1/chat/search' || (method === 'POST' && path === '/api/v1/notifications/scopes') ? 'read'
+    : path.startsWith('/api/v1/auth/') ? 'auth'
+    : method === 'POST' && (opts.idempotencyKey || opts.chatMessage) ? 'keyed' : 'write';
+  const data = await transport(BASE + path, {
+    method, headers,
+    body: opts.body instanceof FormData ? opts.body : opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    credentials: cookie ? 'include' : 'same-origin',
+  }, {
+    delivery, download: opts.download, signal: opts.signal,
+    session: opts.auth === false ? undefined : tokens.signal,
+  });
+  return unwrap<T>(data);
 }
 
 /**
  * Refresh tokens are single-use and the API wants one refresh at a time, so every
  * caller shares the in-flight promise (this also covers React StrictMode's double effects).
  */
-let refreshing: Promise<AuthResponseDto | null> | null = null;
+const refreshes = new WeakMap<AbortSignal, Promise<AuthResponseDto | null>>();
 
 export function refreshSession(): Promise<AuthResponseDto | null> {
-  refreshing ??= performRefresh().finally(() => {
-    refreshing = null;
-  });
-  return refreshing;
+  const session = tokens.signal;
+  const pending = refreshes.get(session);
+  if (pending) return pending;
+  const next = performRefresh(session).finally(() => refreshes.delete(session));
+  refreshes.set(session, next);
+  return next;
 }
 
-async function performRefresh(): Promise<AuthResponseDto | null> {
+async function performRefresh(session: AbortSignal): Promise<AuthResponseDto | null> {
   if (!tokens.canRefresh) return null;
   try {
     const auth = await send<AuthResponseDto>('/api/v1/auth/refresh', {
-      method: 'POST',
-      auth: false,
-      body: { deviceId: getDeviceId() }, // no token in the body: the API reads the HttpOnly cookie
+      method: 'POST', auth: false, signal: session, body: { deviceId: getDeviceId() },
     });
+    session.throwIfAborted();
+    if (!auth?.user?.id || !auth.accessToken) throw new ApiError(0, { failure: 'response' });
+    // A cookie can change in a different tab. Never replay a pending write as someone else.
+    if (tokens.owner && tokens.owner !== auth.user.id) throw new ApiError(401);
     tokens.set(auth);
     return auth;
   } catch (err) {
-    // A rejected token ends the session. A network blip, a timeout or rate limiting (the API allows 10
-    // auth calls a minute per IP, refresh included) must not sign anyone out.
-    const rejected = err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
-    if (rejected) tokens.clear();
-    else throw err;
+    // Only a definitive rejection ends the session. Keep it across timeouts, 429 and proxy errors.
+    if (!(err instanceof ApiError && err.status === 401) || session.aborted) throw err;
+    const signedIn = !!tokens.owner;
+    tokens.clear();
+    if (signedIn) sessionEndedListeners.forEach((fn) => fn());
     return null;
   }
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  // One key per user action, reused if the request is retried after a token refresh.
-  const opts = options.idempotent && !options.idempotencyKey ? { ...options, idempotencyKey: crypto.randomUUID() } : options;
+  const opts = options.idempotent && !options.idempotencyKey ? { ...options, idempotencyKey: newId() } : options;
+  const access = tokens.access;
+  const session = tokens.signal;
   try {
     return await send<T>(path, opts);
   } catch (err) {
     if (err instanceof ApiError && err.status === 401 && err.code !== 'Auth.LockedOut' &&
-        opts.auth !== false && opts.refreshOn401 !== false) {
-      const renewed = await refreshSession();
-      if (renewed) return send<T>(path, opts);
-      sessionEndedListeners.forEach((fn) => fn());
+        opts.auth !== false && opts.refreshOn401 !== false && !opts.pulse) {
+      session.throwIfAborted();
+      opts.signal?.throwIfAborted();
+      // Another request may already have completed the single shared refresh.
+      if (tokens.access && tokens.access !== access) return send<T>(path, opts);
+      if (!tokens.canRefresh) {
+        tokens.clear();
+        sessionEndedListeners.forEach((fn) => fn());
+      } else if (await refreshSession()) {
+        session.throwIfAborted();
+        opts.signal?.throwIfAborted();
+        return send<T>(path, opts);
+      }
     }
     throw err;
   }
