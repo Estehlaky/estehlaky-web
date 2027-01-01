@@ -1,3 +1,4 @@
+import { useEntryIntent } from '@/features/dashboard/useEntryIntent';
 import { useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -21,7 +22,6 @@ import { endOfDayIso, fromLocalInput, startOfDayIso, toLocalInput } from '@/lib/
 import { errorMessage } from '@/lib/errorMessage';
 import { applyServerFieldErrors } from '@/lib/formErrors';
 import { parseDecimal } from '@/lib/numbers';
-import { canEditEntry, canRecord } from '@/lib/roles';
 import { useMembers } from '@/features/properties/queries';
 import { useAmounts } from './labels';
 import { useMeterContext } from './meterContext';
@@ -44,7 +44,7 @@ function RechargesPanel() {
   const toast = useToast();
   const fmt = useFormat();
   const amt = useAmounts(meter);
-  const canAdd = canRecord(property.myRole);
+  const canAdd = property.actions?.includes('AddRecord');
 
   const members = useMembers(property.id);
   const names = useMemo(() => new Map((members.data ?? []).map((m) => [m.userId, m.name] as const)), [members.data]);
@@ -57,7 +57,8 @@ function RechargesPanel() {
     [page, from, to],
   );
   const list = useRecharges(meter.id, params, !rangeInvalid);
-  const [editing, setEditing] = useState<{ entry: RechargeDto | null } | null>(null);
+  const initialAdd = useEntryIntent('addEntry');
+  const [editing, setEditing] = useState<{ entry: RechargeDto | null } | null>(canAdd && initialAdd ? { entry: null } : null);
   const [deleting, setDeleting] = useState<RechargeDto | null>(null);
   const remove = useDeleteRecharge(meter.id);
   const filtered = from !== '' || to !== '';
@@ -89,6 +90,9 @@ function RechargesPanel() {
       </div>
       {rangeInvalid && <p className="field-error">{t('validation.dateRange')}</p>}
 
+      {!rangeInvalid && !list.isPlaceholderData && list.data?.totalAmountEgp != null && (
+        <p>{t('electricity.recharges.title')} ({list.data.totalCount}) · <strong>{amt.egp(list.data.totalAmountEgp)}</strong></p>
+      )}
       {list.isPending ? (
         <ListSkeleton rows={3} />
       ) : list.isError ? (
@@ -111,7 +115,7 @@ function RechargesPanel() {
           <ul className="panel panel-flush rows">
             {list.data.items.map((r) => {
               const items: MenuItem[] = [];
-              if (canEditEntry(property.myRole, r.recordedByUserId, user.id)) {
+              if ((property.actions?.includes('EditRecord') || (property.editOwnRecord && r.recordedByUserId === user.id))) {
                 items.push(
                   { label: t('common.edit'), icon: <Pencil size={16} aria-hidden="true" />, onSelect: () => setEditing({ entry: r }) },
                   { label: t('common.delete'), icon: <Trash2 size={16} aria-hidden="true" />, tone: 'danger', onSelect: () => setDeleting(r) },
@@ -122,7 +126,7 @@ function RechargesPanel() {
                 <li key={r.id} className="row-item">
                   <div className="row-main">
                     <strong className="num">{amt.egp(r.amount)}</strong>
-                    <span className="muted">{fmt.dateTime(r.occurredAt)}</span>
+                    <span className="muted">{fmt.recordTime(r.occurredAt)}</span>
                     {r.note && <span className="entry-note">{r.note}</span>}
                     {who && <span className="muted">{t('electricity.recordedBy', { name: who })}</span>}
                   </div>
@@ -184,7 +188,7 @@ function RechargeForm({ meter, entry, onClose }: { meter: MeterDto; entry: Recha
     resolver: zodResolver(schema),
     defaultValues: {
       amount: entry ? String(entry.amount) : '',
-      occurredAt: toLocalInput(entry ? new Date(entry.occurredAt) : new Date()),
+      occurredAt: toLocalInput(entry ? new Date(entry.occurredAt) : new Date(), true),
       note: entry?.note ?? '',
     },
   });
@@ -193,7 +197,7 @@ function RechargeForm({ meter, entry, onClose }: { meter: MeterDto; entry: Recha
 
   const submit = (v: Values) => {
     setFormError(null);
-    const input = { amount: parseDecimal(v.amount) ?? 0, occurredAt: fromLocalInput(v.occurredAt), note: v.note.trim() || null };
+    const input = { amount: parseDecimal(v.amount) ?? 0, occurredAt: fromLocalInput(v.occurredAt, entry?.occurredAt), note: v.note.trim() || null };
     const handlers = {
       onSuccess: () => {
         idem.done();
@@ -213,6 +217,7 @@ function RechargeForm({ meter, entry, onClose }: { meter: MeterDto; entry: Recha
       {formError && <Alert>{formError}</Alert>}
       <TextField
         label={t('electricity.recharges.form.amount')}
+        hint={t('electricity.recharges.form.creditHint')}
         inputMode="decimal"
         dir="ltr"
         className="input-ltr"
@@ -222,7 +227,7 @@ function RechargeForm({ meter, entry, onClose }: { meter: MeterDto; entry: Recha
       <TextField
         label={t('electricity.recharges.form.occurredAt')}
         type="datetime-local"
-        max={toLocalInput(new Date())}
+        step={1} max={toLocalInput(new Date(), true)}
         error={errors.occurredAt?.message}
         {...register('occurredAt')}
       />

@@ -7,7 +7,14 @@ export function toLocalInput(date: Date, withSeconds = false): string {
 }
 
 /** The API needs an explicit offset; toISOString() gives UTC ("...Z"), which is valid. */
-export const fromLocalInput = (value: string): string => new Date(value).toISOString();
+export function fromLocalInput(value: string, original?: string): string {
+  // A datetime-local field may omit :00. Keep the original offset and sub-second precision on edits.
+  if (original) {
+    const displayed = toLocalInput(new Date(original), true);
+    if (value === displayed || value + ':00' === displayed) return original;
+  }
+  return new Date(value).toISOString();
+}
 
 /** The API rejects times in the future (it allows 5 minutes of clock difference; we stay under that). */
 export const isFuture = (value: string): boolean => new Date(value).getTime() > Date.now() + 4 * 60_000;
@@ -16,7 +23,7 @@ export const startOfDayIso = (yyyyMmDd: string): string => new Date(`${yyyyMmDd}
 export const endOfDayIso = (yyyyMmDd: string): string => new Date(`${yyyyMmDd}T23:59:59.999`).toISOString();
 export const startOfMonthIso = (): string => {
   const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
 };
 
 /** "2026-12-09" for <input type="date">, in the person's own time zone. */

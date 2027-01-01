@@ -122,9 +122,12 @@ export async function completeMicrosoftSignIn(
   if (now() - pending.startedAt > MAX_AGE_MS) throw new SocialError('expired');
 
   let response: Response;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
   try {
     response = await fetchImpl(`https://login.microsoftonline.com/${config.tenantId}/oauth2/v2.0/token`, {
       method: 'POST',
+      signal: controller.signal,
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         client_id: config.clientId,
@@ -136,6 +139,7 @@ export async function completeMicrosoftSignIn(
       }),
     });
   } catch {
+    clearTimeout(timer);
     throw new SocialError('exchange', 'Microsoft could not be reached.');
   }
 
@@ -144,6 +148,8 @@ export async function completeMicrosoftSignIn(
     body = (await response.json()) as typeof body;
   } catch {
     /* handled below */
+  } finally {
+    clearTimeout(timer);
   }
   if (!response.ok || typeof body.id_token !== 'string' || body.id_token === '') {
     throw new SocialError('exchange', typeof body.error_description === 'string' ? body.error_description : undefined);

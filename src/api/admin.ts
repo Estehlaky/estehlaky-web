@@ -24,9 +24,9 @@ export const adminApi = {
     request<void>(`${base}/roles/${roleId}/members/${userId}`, { method: 'DELETE' }),
 
   /** Every word typed must appear in the name or the email; best matches first. Empty = everyone. */
-  users: async (search: string, page: number, pageSize: number) =>
+  users: async (search: string, page: number, pageSize: number, signal?: AbortSignal) =>
     paged(
-      await request<PagedResult<AdminUserDto>>(`${base}/users${queryString({ search, page, pageSize })}`),
+      await request<PagedResult<AdminUserDto>>(`${base}/users${queryString({ search, page, pageSize })}`, { signal }),
       (u): AdminUserDto => ({ ...u, roles: u.roles ?? [] }),
     ),
 

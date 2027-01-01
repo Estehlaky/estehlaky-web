@@ -17,7 +17,6 @@ import { useFormat } from '@/hooks/useFormat';
 import { errorMessage } from '@/lib/errorMessage';
 import { applyServerFieldErrors } from '@/lib/formErrors';
 import { normalizeNumber } from '@/lib/numbers';
-import { canManage } from '@/lib/roles';
 import { useLabels } from './labels';
 import { useMeterContext } from './meterContext';
 import { useAppliances, useCreateAppliance, useDeleteAppliance, useUpdateAppliance } from './queries';
@@ -29,7 +28,7 @@ export function AppliancesTab() {
   const labels = useLabels();
   const fmt = useFormat();
   const toast = useToast();
-  const canEdit = canManage(property.myRole);
+  const canEdit = property.actions?.includes('ManageMeters');
   const appliances = useAppliances(meter.id);
   const remove = useDeleteAppliance(meter.id);
   const [editing, setEditing] = useState<{ entry: ApplianceDto | null } | null>(null);

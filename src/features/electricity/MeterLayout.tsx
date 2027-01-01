@@ -1,7 +1,7 @@
 import { Link, Navigate, Outlet, useParams } from 'react-router-dom';
 import { ArrowLeft, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '@/api/errors';
+import { ApiError, isTransient } from '@/api/errors';
 import { ErrorState, Skeleton } from '@/components/ui/feedback';
 import { Tabs } from '@/components/ui/Tabs';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -37,7 +37,7 @@ export function MeterLayout() {
       </>
     );
   }
-  if (query.isError) {
+  if (!query.data || (query.isError && !isTransient(query.error))) {
     const gone = query.error instanceof ApiError && (query.error.status === 404 || query.error.status === 403);
     return (
       <>

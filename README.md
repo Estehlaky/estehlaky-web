@@ -82,6 +82,7 @@ Variables set in your CI or hosting pipeline also work, provided their names sta
 | `VITE_APP_ENV` | `development` \| `staging` \| `production`. Must match the mode, or the build fails (this stops a staging build picking up production values). |
 | `VITE_API_BASE_URL` | API origin, no path, no trailing slash. Empty or `/` means same origin. **Required for staging and production**, and production must be `https`. |
 | `VITE_SHOW_ENV_BADGE` | Show a stage badge in the UI. Default: on except in production. |
+| `VITE_WEB_VITALS` | Set to `true` with the API flag `Observability__WebVitalsEnabled=true` to collect LCP, INP and CLS. Default disabled. |
 | `VITE_DEV_PROXY_TARGET` | Development only: where the dev server forwards `/api` and `/hubs`. |
 
 **Guard rails.** The rules live in `src/config/validateEnv.ts` and run in two places:
@@ -221,8 +222,8 @@ Decisions worth knowing:
   messages in `src/lib/errorMessage.ts`, with HTTP-status fallbacks.
 - **RTL** is handled with CSS logical properties only (`margin-inline-start`, `inset-inline-end`, ...).
   Switching language flips `<html dir>` and the layout follows. Icons that imply direction use `.flip`.
-- **Theming**: one set of tokens using `light-dark()`; light, dark and "follow system" with no flash
-  (an inline script in `index.html` applies language and theme before first paint).
+- **Display settings** use `public/boot.js` before first paint. The navbar saves local language and theme overrides per account in this browser. Account → Profile saves the defaults on the API, including the option to follow the device theme.
+- **Alert sounds** use Web Audio for new SignalR notifications and incoming chats after a user gesture. The sound switch in Notifications → Preferences applies to this browser immediately.
 - **Accessibility**: native `<dialog>` (focus trap, Escape), keyboard-navigable menus, visible focus,
   labelled fields with `aria-describedby` errors, skip link, `prefers-reduced-motion` respected.
 

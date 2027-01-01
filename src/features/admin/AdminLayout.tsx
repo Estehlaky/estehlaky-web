@@ -8,7 +8,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 export function AdminLayout() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   useDocumentTitle(t('admin.title'));
   // Display only: the API refuses everyone who is not an administrator, whatever this page shows.
   const isAdmin = useHasRole(AppRole.Admin);
@@ -25,6 +25,7 @@ export function AdminLayout() {
           { to: 'roles', label: t('admin.tabs.roles') },
           { to: 'users', label: t('admin.tabs.users') },
           { to: 'audit', label: t('admin.tabs.audit') },
+          { to: 'cache', label: i18n.dir() === 'rtl' ? 'الكاش' : 'Cache' },
         ]}
       />
       <div className="tab-panel">

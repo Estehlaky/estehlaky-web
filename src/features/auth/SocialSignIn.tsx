@@ -51,6 +51,7 @@ export function SocialSignIn({ onChallenge, signup = false }: { onChallenge: (ch
   if (!socialSignInEnabled) return null;
 
   const microsoft = async () => {
+    if (!navigator.onLine) return setError(t('errors.offline'));
     setError(null);
     setStarting(true);
     try {

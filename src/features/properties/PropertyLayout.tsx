@@ -1,20 +1,21 @@
+import { useAccess } from './chat';
 import { Link, Outlet, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '@/api/errors';
+import { ApiError, isTransient } from '@/api/errors';
 import { Avatar } from '@/components/ui/Avatar';
 import { ErrorState, Skeleton } from '@/components/ui/feedback';
 import { RoleBadge } from '@/components/ui/RoleBadge';
 import { Tabs } from '@/components/ui/Tabs';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { errorMessage } from '@/lib/errorMessage';
-import { canManage } from '@/lib/roles';
 import type { PropertyContext } from './propertyContext';
 import { useProperty } from './queries';
 
 export function PropertyLayout() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { propertyId = '' } = useParams();
+  const access = useAccess(propertyId);
   const query = useProperty(propertyId);
   useDocumentTitle(query.data?.name);
 
@@ -37,7 +38,7 @@ export function PropertyLayout() {
     );
   }
 
-  if (query.isError) {
+  if (!query.data || (query.isError && !isTransient(query.error))) {
     const gone = query.error instanceof ApiError && (query.error.status === 404 || query.error.status === 403);
     return (
       <>
@@ -50,13 +51,20 @@ export function PropertyLayout() {
     );
   }
 
-  const property = query.data;
+  if (access.isPending) return <Skeleton className="sk-line" />;
+  if (!access.data || (access.isError && !isTransient(access.error)))
+    return <ErrorState message={errorMessage(access.error, t)} onRetry={() => void access.refetch()} />;
+  const property = { ...query.data, actions: access.data.actions, editOwnRecord: access.data.editOwnRecord };
   const tabs = [
+    { to: 'overview', label: i18n.language === 'ar' ? 'نظرة عامة' : 'Overview' },
     { to: 'members', label: t('properties.tabs.members') },
+    { to: 'chat', label: i18n.language === 'ar' ? 'المحادثة' : 'Chat' },
     { to: 'electricity', label: t('properties.tabs.electricity') },
     { to: 'water', label: t('volume.water') },
     { to: 'gas', label: t('volume.gas') },
-    ...(canManage(property.myRole) ? [{ to: 'invitations', label: t('properties.tabs.invitations') }] : []),
+    ...(property.actions?.includes('InviteTenantOrViewer')
+      ? [{ to: 'invitations', label: t('properties.tabs.invitations') }]
+      : []),
     { to: `/planning?resource=${property.id}`, label: t('nav.planning') },
     { to: 'settings', label: t('properties.tabs.settings') },
   ];

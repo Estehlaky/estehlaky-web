@@ -12,7 +12,6 @@ import { Alert } from '@/components/ui/feedback';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errorMessage';
 import { applyServerFieldErrors } from '@/lib/formErrors';
-import { canManage } from '@/lib/roles';
 import { useLabels } from './labels';
 import { useMeterContext } from './meterContext';
 import { useDeleteMeter, useUpdateMeter } from './queries';
@@ -22,7 +21,7 @@ export function MeterSettingsTab() {
   const { t } = useTranslation();
   const { property, meter } = useMeterContext();
   const labels = useLabels();
-  const canEdit = canManage(property.myRole);
+  const canEdit = property.actions?.includes('ManageMeters');
 
   return (
     <div className="stack-lg">

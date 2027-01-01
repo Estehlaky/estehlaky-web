@@ -3,8 +3,9 @@ import { notices, type Settings, type Limits, type Rule } from '@/api/updates';
 import { Button } from '@/components/ui/Button';
 import { CheckField, SelectField, TextField } from '@/components/ui/Fields';
 import { useToast } from '@/components/ui/Toast';
-import { useAction, useScopes, useText } from './hooks';
+import { useAction, type useScopes, useText } from './hooks';
 import { validDays, validQuiet } from './helpers';
+import { setSoundsEnabled, soundsEnabled } from './sounds';
 import { Pending, Resource } from './Shared';
 
 function Days({ limits }: { limits: Limits }) {
@@ -34,13 +35,16 @@ function value(f: FormData, key: string) {
   return f.get(key) ? Number(f.get(key)) : null;
 }
 
-export function Preferences({ settings: s }: { settings: Settings }) {
+export function Preferences({ settings, scopes, select }: {
+  settings: Settings; scopes: ReturnType<typeof useScopes>; select: (id?: string) => void;
+}) {
+  // A background refresh must not remount the uncontrolled form over newer edits.
+  const [editBase, setEditBase] = useState<Settings>();
+  const s = editBase ?? settings;
   const l = useText();
   const toast = useToast();
   const action = useAction();
-  const scopes = useScopes();
-  const [selected, select] = useState('');
-  const id = selected || scopes.data?.properties[0]?.id || '';
+  const id = scopes.data?.selected?.id ?? '';
   const rule = scopes.data?.rules.find((r) => r.resourceId === id);
   const fields = {
     predictions: l('Predictions and budgets', 'التوقعات والميزانيات'),
@@ -56,9 +60,18 @@ export function Preferences({ settings: s }: { settings: Settings }) {
   );
   return (
     <>
+      <section className="panel">
+        <CheckField
+          label={l('Message and notification sounds', 'أصوات الرسائل والإشعارات')}
+          hint={l('Applies immediately in this browser.', 'يسري التغيير فورًا في هذا المتصفح.')}
+          defaultChecked={soundsEnabled()}
+          onChange={event => setSoundsEnabled(event.target.checked)}
+        />
+      </section>
       <form
         className="panel up-form"
         key={JSON.stringify(s)}
+        onChange={() => setEditBase({ ...s })}
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -86,6 +99,8 @@ export function Preferences({ settings: s }: { settings: Settings }) {
                 criticalDays,
               }),
             keys: ['notice-settings'],
+            // A change during the save has its own snapshot. Only release the submitted one.
+            done: () => setEditBase((current) => (current === editBase ? undefined : current)),
             success,
           });
         }}
@@ -130,8 +145,11 @@ export function Preferences({ settings: s }: { settings: Settings }) {
           {l('Save preferences', 'حفظ التفضيلات')}
         </Button>
       </form>
-      {!scopes.data ? (
-        <Pending query={scopes} />
+      {!scopes.data || scopes.isError ? (
+        <>
+          <Pending query={scopes} />
+          {scopes.isError && <Button variant="secondary" onClick={() => select()}>{l('Reset selection', 'إعادة التحديد')}</Button>}
+        </>
       ) : (
         id && (
           <section className="panel up-form">

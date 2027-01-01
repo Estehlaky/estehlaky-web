@@ -1,0 +1,8 @@
+.db-ops .row, .db-ops .section-head { flex-wrap: wrap; }
+.db-ops .row { gap: .625rem; }
+.db-ops bdi { overflow-wrap: anywhere; }
+.db-ops .db-critical { border: 1px solid var(--danger-text); }
+.db-ops .db-critical h2, .db-warning { color: var(--danger-text); }
+.db-ops .db-job { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--line); padding-block-start: .8rem; }
+.db-job > div { min-width: 0; flex: 1 1 15rem; }
+.db-job bdi { font-size: .8125rem; }

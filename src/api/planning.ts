@@ -50,9 +50,9 @@ export type Advice = {
 const base = '/api/v1/planning';
 const budget = (id: string) => base + '/budgets/' + id;
 export const planning = {
-  history: (id: string, month: string) => request<Report[]>(budget(id) + '?through=' + month + '-01&months=6'),
+  history: (id: string, month: string, signal?: AbortSignal) => request<Report[]>(budget(id) + '?through=' + month + '-01&months=6', { signal }),
   save: (id: string, month: string, body: Budget) =>
     request<void>(budget(id) + '/' + month + '-01', { method: 'PUT', body }),
   remove: (id: string, month: string) => request<void>(budget(id) + '/' + month + '-01', { method: 'DELETE' }),
-  advice: (id: string) => request<Advice>(base + '/meters/' + id + '/recommendations'),
+  advice: (id: string, signal?: AbortSignal) => request<Advice>(base + '/meters/' + id + '/recommendations', { signal }),
 };

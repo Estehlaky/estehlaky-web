@@ -1,3 +1,4 @@
+import { newId } from '@/lib/newId';
 import { useMemo, useRef } from 'react';
 
 /**
@@ -11,7 +12,7 @@ export function useIdempotencyKey() {
     () => ({
       keyFor(body: unknown): string {
         const json = JSON.stringify(body);
-        if (last.current?.body !== json) last.current = { key: crypto.randomUUID(), body: json };
+        if (last.current?.body !== json) last.current = { key: newId(), body: json };
         return last.current.key;
       },
       done() {

@@ -1,9 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import type { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import { authApi } from '@/api/auth';
 import { useAuth } from '@/auth/AuthContext';
@@ -13,7 +10,6 @@ import { Alert } from '@/components/ui/feedback';
 import { AuthHeader } from '@/components/layout/AuthLayout';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { errorMessage } from '@/lib/errorMessage';
-import { loginSchema, twoFactorSchema } from '@/lib/schemas';
 import type { Challenge } from './challenge';
 import { SocialSignIn } from './SocialSignIn';
 
@@ -33,15 +29,10 @@ export function LoginPage() {
 function CredentialsStep({ onChallenge }: { onChallenge: (c: Challenge) => void }) {
   const { t } = useTranslation();
   const { signIn } = useAuth();
-  const schema = useMemo(() => loginSchema(t), [t]);
-  type Values = z.infer<typeof schema>;
+  type Values = { identifier: string; password: string };
   const [formError, setFormError] = useState<string | null>(null);
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { identifier: '', password: '' } });
+  const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
 
   const login = useMutation({
     mutationFn: (v: Values) => authApi.login(v.identifier, v.password),
@@ -58,10 +49,24 @@ function CredentialsStep({ onChallenge }: { onChallenge: (c: Challenge) => void 
       <form
         className="stack"
         noValidate
-        onSubmit={handleSubmit((v) => {
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (login.isPending) return;
+          const form = event.currentTarget;
+          const data = new FormData(form);
           setFormError(null);
-          login.mutate(v);
-        })}
+          const identifier = String(data.get('identifier') ?? '').trim();
+          const password = String(data.get('password') ?? '');
+          setErrors({
+            identifier: identifier ? undefined : t('validation.identifierRequired'),
+            password: password ? undefined : t('validation.required'),
+          });
+          if (!identifier || !password) {
+            form.querySelector<HTMLInputElement>(identifier ? '[name=password]' : '[name=identifier]')?.focus();
+            return;
+          }
+          login.mutate({ identifier, password });
+        }}
       >
         {formError && <Alert>{formError}</Alert>}
         <TextField
@@ -69,14 +74,16 @@ function CredentialsStep({ onChallenge }: { onChallenge: (c: Challenge) => void 
           autoComplete="username"
           inputMode="email"
           autoFocus
-          error={errors.identifier?.message}
-          {...register('identifier')}
+          name="identifier"
+          error={errors.identifier}
+          onChange={() => errors.identifier && setErrors(previous => ({ ...previous, identifier: undefined }))}
         />
         <PasswordField
           label={t('auth.fields.password')}
           autoComplete="current-password"
-          error={errors.password?.message}
-          {...register('password')}
+          name="password"
+          error={errors.password}
+          onChange={() => errors.password && setErrors(previous => ({ ...previous, password: undefined }))}
         />
         <div className="field-aside">
           <Link to="/forgot-password">{t('auth.login.forgot')}</Link>
@@ -96,15 +103,10 @@ function CredentialsStep({ onChallenge }: { onChallenge: (c: Challenge) => void 
 function TwoFactorStep({ challenge, onBack }: { challenge: Challenge; onBack: () => void }) {
   const { t } = useTranslation();
   const { signIn } = useAuth();
-  const schema = useMemo(() => twoFactorSchema(t), [t]);
-  type Values = z.infer<typeof schema>;
+  type Values = { code: string };
   const [formError, setFormError] = useState<string | null>(null);
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { code: '' } });
+  const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
 
   const verify = useMutation({
     mutationFn: (v: Values) => authApi.loginTwoFactor(challenge.identifier, v.code, challenge.id),
@@ -125,10 +127,21 @@ function TwoFactorStep({ challenge, onBack }: { challenge: Challenge; onBack: ()
       <form
         className="stack"
         noValidate
-        onSubmit={handleSubmit((v) => {
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (verify.isPending) return;
+          const form = event.currentTarget;
+          const data = new FormData(form);
           setFormError(null);
-          verify.mutate(v);
-        })}
+          const code = String(data.get('code') ?? '').trim();
+          if (code.length < 4) {
+            setErrors({ code: t('validation.code') });
+            form.querySelector<HTMLInputElement>('[name=code]')?.focus();
+            return;
+          }
+          setErrors({});
+          verify.mutate({ code });
+        }}
       >
         {formError && <Alert>{formError}</Alert>}
         <TextField
@@ -137,8 +150,9 @@ function TwoFactorStep({ challenge, onBack }: { challenge: Challenge; onBack: ()
           inputMode="numeric"
           autoComplete="one-time-code"
           autoFocus
-          error={errors.code?.message}
-          {...register('code')}
+          name="code"
+          error={errors.code}
+          onChange={() => errors.code && setErrors(previous => ({ ...previous, code: undefined }))}
         />
         <Button type="submit" block loading={verify.isPending}>
           {t('auth.twoFactor.submit')}

@@ -1,8 +1,8 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import type { Language } from '@/api/types';
-import ar from './locales/ar';
-import en from './locales/en';
+import ar from './locales/public-ar';
+import en from './locales/public-en';
 
 const KEY = 'estehlaky.lang';
 

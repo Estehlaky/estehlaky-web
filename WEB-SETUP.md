@@ -1,12 +1,8 @@
-# Estehlaky Web · Notifications and planning
+# Estehlaky Web · Messaging, notifications and planning
 
-## Choose a package
+Use the matching chat search backend. Back up the database and apply migrations through ChatContacts before starting this client. See docs/property-chat.md in the backend for permissions, storage and mobile push setup.
 
-- **estehlaky-web.zip** contains the complete Vite and React project, including the new tests and lockfile.
-- **estehlaky-web.patch** applies to the root of the uploaded web source with `git apply --whitespace=nowarn estehlaky-web.patch`. Use this or the full source ZIP.
-- **web-static.zip** contains the tested production assets built with `VITE_API_BASE_URL=/`. Extract the contents to a static web root. The site requires the reverse proxy rules below.
-
-The backend is the previously supplied Estehlaky-Planning version. No .NET source or database schema was changed for this web release. Initialize that backend once if needed to apply the migrations and seed NotificationSender. The original public environment settings are preserved in the web source. Verify them before building for deployment.
+The frontend ZIP contains the full React and Vite source, lockfile, tests and original public environment settings. Check the API target before using the web client.
 
 ## Local development
 
@@ -38,14 +34,18 @@ npm run build
 
 The build writes dist using .env.production. For a separate API host set VITE_API_BASE_URL to the HTTPS API origin in .env.production.local before building. Host the app and API on the same site to support refresh cookies. The API must allow the web origin, credentialed auth requests and SignalR request headers. No API key, Firebase server credential or other private secret belongs in VITE_ variables.
 
-## Hosting the static ZIP
+## Hosting the built site
 
-Serve the site over HTTPS. Forward /api/ and /hubs/ to the API before applying any SPA fallback. Preserve Authorization, Set-Cookie, query strings, methods and request bodies. Set the proxy read timeout above the SignalR long-poll duration, for example 120 seconds. Serve existing files normally and rewrite remaining navigation paths to /index.html. Do not open the HTML through file://. A static-only host without a proxy should use the separate-origin source build instead.
+Serve the site over HTTPS. Allow at least 6 MiB request bodies for uploads. Forward /api/ and /hubs/ to the API before applying any SPA fallback. Preserve Authorization, Set-Cookie, query strings, methods and request bodies. Set the proxy read timeout above the SignalR long-poll duration, for example 120 seconds. Serve existing files normally and rewrite remaining navigation paths to /index.html. Do not open the HTML through file://. A static-only host without a proxy should use the separate-origin source build instead.
 
 ## Feature map
 
 | Web page | Supported workflow |
 | --- | --- |
+| /messages | Search people, conversations, groups and property rooms. Find people by name, full email, phone or ID. Save private contacts, create groups, request direct chats and respond to invitations. |
+| /messages/{roomId} | Add members as a group owner, chat, attach JPEG, PNG or PDF files up to 5 MiB, react, see typing and receipts, mute mobile alerts or leave. |
+| /properties/{propertyId}/chat?room={roomId} | Open a specific property room with the shared chat controls. |
+| /properties/{propertyId}/members | Start a direct message or, with permission, change access to chat, uploads and reactions. |
 | /notifications/inbox | Unread badge, all/unread views, paging, item details, read one or all, dismiss and open local links. |
 | /notifications/preferences | Categories, mobile push preference, UTC quiet hours, digests, low balance thresholds and property/meter overrides. |
 | /notifications/send | Individual, role, utility and broadcast audiences. Default and Arabic content, reusable templates, priority, local scheduling, internal links and confirmation. |
@@ -55,10 +55,10 @@ Serve the site over HTTPS. Forward /api/ and /hubs/ to the API before applying a
 | /account/profile | Copy your account ID to share with someone inviting you to a property. |
 | Property invitations | Enter an optional recipient ID to bind the invitation to one user. Share the generated code privately. |
 
-The inbox uses SignalR at /hubs/notifications over authenticated long polling, with periodic refresh as fallback. The browser can change the mobile push preference. Registration and removal API methods are provided for FCM-enabled clients. This release does not request browser push permission or bundle Firebase credentials. Audit export requires an integration API key and stays outside the browser. The admin audit log remains available.
+The inbox and chat use SignalR at /hubs/notifications using secure WebSockets first, then authenticated long polling. Periodic refresh also remains active. Enable upgrades and sticky routing for multi-instance negotiation. Allow the WSS origin in your content security policy. Preserve the hub query string during forwarding and omit it from proxy, WAF and monitoring logs because the browser SignalR client sends its short-lived bearer token there. The Vite proxy supports upgrades. The browser can change the mobile push preference. Registration and removal API methods are provided for FCM-enabled clients. This release does not request browser push permission or bundle Firebase credentials. Audit export requires an integration API key and stays outside the browser. The admin audit log remains available.
 
 Budgets are personal and run by UTC calendar month. Property allocations must fit inside the property total. Missing estimates appear as a dash. Appliance usage is estimated from energy inputs. The monthly planning panel is separate from the older per-meter billing cycle limit.
 
 ## Verification
 
-The release was checked against a local instance of the Planning API with isolated SQL Server and Chromium. Checks included admin and delegated sender flows, Arabic templates, notification delivery in a second session, details, read and dismiss, changing preferences, saving a property budget, meter forecasts, targeted invitations and 390-pixel English and Arabic layouts. Production hosting and real mobile delivery were not exercised. The lint run reports three existing React Fast Refresh warnings. Vite reports a large main chunk and removes an unsupported annotation in a Zod dependency.
+The messaging release was checked with two signed-in Chromium sessions, the API and SQL Server. The checks covered invitations, typing, receipts, reactions, a PDF round trip, group chat, property links, muting and 360-pixel English and Arabic layouts. Production hosting and physical device push delivery were not exercised. ESLint reports three existing Fast Refresh warnings. Vite reports a large main chunk.

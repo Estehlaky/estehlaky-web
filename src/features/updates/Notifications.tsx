@@ -1,19 +1,25 @@
-import { useState } from 'react';
+import { badgesChanged } from './badges';
+import { lazy } from '@/api/pageLoad';
+import { Suspense, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck, RefreshCw } from 'lucide-react';
 import { notices, type Notice } from '@/api/updates';
 import { Button } from '@/components/ui/Button';
 import { Tabs } from '@/components/ui/Tabs';
-import { EmptyState } from '@/components/ui/feedback';
+import { EmptyState, ListSkeleton } from '@/components/ui/feedback';
+import { useTranslation } from 'react-i18next';
+import { useToast } from '@/components/ui/Toast';
+import { errorMessage } from '@/lib/errorMessage';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import { useAction, useSettings, useText } from './hooks';
+import { useAction, useInbox, useScopes, useSettings, useText } from './hooks';
 import { internalLink } from './helpers';
 import { Pending, Pager } from './Shared';
-import { Preferences } from './Preferences';
-import { Announcements } from './Announcements';
 import './updates.css';
+
+const Preferences = lazy(() => import('./Preferences').then(m => ({ default: m.Preferences })));
+const Announcements = lazy(() => import('./Announcements').then(m => ({ default: m.Announcements })));
 
 export function Notifications() {
   const l = useText();
@@ -21,6 +27,8 @@ export function Notifications() {
   const [params] = useSearchParams();
   const item = params.get('item');
   const { tab = 'inbox' } = useParams();
+  const [selected, select] = useState<string>();
+  const scopes = useScopes(tab === 'preferences', selected);
   const title = l('Notifications', 'الإشعارات');
   useDocumentTitle(title);
   const send = settings.data?.canSend;
@@ -38,23 +46,46 @@ export function Notifications() {
     <div className="updates">
       <PageHeader title={title} />
       <Tabs items={tabs} label={title} />
-      {tab === 'inbox' ? (
-        item ? (
-          <Detail id={item} />
+      <Suspense fallback={<ListSkeleton />}>
+        {tab === 'inbox' ? (
+          item ? (
+            <Detail id={item} />
+          ) : (
+            <Inbox />
+          )
+        ) : !settings.data ? (
+          <Pending query={settings} />
+        ) : tab === 'preferences' ? (
+          <Preferences settings={settings.data} scopes={scopes} select={select} />
+        ) : send && (tab === 'send' || tab === 'history') ? (
+          <Announcements key={tab + settings.data.isAdmin} history={tab === 'history'} admin={settings.data.isAdmin} />
         ) : (
-          <Inbox />
-        )
-      ) : !settings.data ? (
-        <Pending query={settings} />
-      ) : tab === 'preferences' ? (
-        <Preferences settings={settings.data} />
-      ) : send && (tab === 'send' || tab === 'history') ? (
-        <Announcements key={tab + settings.data.isAdmin} history={tab === 'history'} admin={settings.data.isAdmin} />
-      ) : (
-        <Navigate to="/notifications/inbox" replace />
-      )}
+          <Navigate to="/notifications/inbox" replace />
+        )}
+      </Suspense>
     </div>
   );
+}
+
+// Project the pending read onto just this item. Never roll back a whole inbox over a live alert.
+function useMarkRead() {
+  const cache = useQueryClient();
+  const toast = useToast();
+  const { t } = useTranslation();
+  const mutation = useMutation({
+    mutationFn: notices.read,
+    onSuccess: () => {
+      window.dispatchEvent(new Event(badgesChanged));
+      return cache.invalidateQueries({ queryKey: ['inbox'] });
+    },
+    onError: error => {
+      if (!(error instanceof DOMException && error.name === 'AbortError'))
+        toast.error(errorMessage(error, t));
+    },
+  });
+  const isUnread = (notice: Notice) =>
+    !notice.readAt && !(mutation.isPending && mutation.variables === notice.id);
+  return { mark: mutation.mutate, pending: mutation.isPending, isUnread };
 }
 
 function Inbox() {
@@ -62,11 +93,7 @@ function Inbox() {
   const action = useAction();
   const [unread, setUnread] = useState(false);
   const [page, setPage] = useState(1);
-  const list = useQuery({
-    queryKey: ['inbox', page, unread],
-    queryFn: () => notices.list(page, unread),
-    refetchInterval: 60000,
-  });
+  const list = useInbox(page, unread);
   const items = list.data?.items ?? [];
   const update = (run: () => Promise<void>, removed = false) =>
     action.mutate({
@@ -76,7 +103,13 @@ function Inbox() {
         if (removed && items.length === 1 && page > 1) setPage(page - 1);
       },
     });
-  const read = (n: Notice) => update(() => notices.read(n.id), unread);
+  const { mark, pending, isUnread } = useMarkRead();
+  const busy = action.isPending || pending;
+  const read = (n: Notice) => mark(n.id, {
+    onSuccess: () => {
+      if (unread && items.length === 1 && page > 1) setPage(page - 1);
+    },
+  });
   return (
     <>
       <div className="up-bar">
@@ -104,7 +137,7 @@ function Inbox() {
             size="sm"
             variant="secondary"
             icon={<CheckCheck size={16} />}
-            disabled={action.isPending}
+            disabled={busy}
             onClick={() => {
               setPage(1);
               update(notices.readAll);
@@ -128,7 +161,7 @@ function Inbox() {
             internalLink(n.link) ??
             (n.meterId ? '/planning?resource=' + n.meterId : n.propertyId ? '/properties/' + n.propertyId : null);
           return (
-            <article key={n.id} className="panel up-item" data-unread={!n.readAt}>
+            <article key={n.id} className="panel up-item" data-unread={isUnread(n)}>
               <div className="up-bar">
                 <span className="muted">
                   {n.kind.split('.')[0] === 'Admin'
@@ -159,21 +192,21 @@ function Inbox() {
                   <Link
                     to={link}
                     onClick={() => {
-                      if (!n.readAt) read(n);
+                      if (!busy && isUnread(n)) read(n);
                     }}
                   >
                     {l('Open', 'فتح')}
                   </Link>
                 )}
-                {!n.readAt && (
-                  <Button variant="secondary" size="sm" disabled={action.isPending} onClick={() => read(n)}>
+                {isUnread(n) && (
+                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => read(n)}>
                     {l('Mark read', 'تحديد كمقروء')}
                   </Button>
                 )}
                 <Button
                   variant="ghost"
                   size="sm"
-                  disabled={action.isPending}
+                  disabled={busy}
                   onClick={() => update(() => notices.dismiss(n.id), true)}
                 >
                   {l('Dismiss', 'إخفاء')}
@@ -190,11 +223,13 @@ function Inbox() {
 
 function Detail({ id }: { id: string }) {
   const l = useText();
-  const action = useAction();
+  const { mark, pending, isUnread } = useMarkRead();
   const valid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
-  const item = useQuery({
+  const cache = useQueryClient();
+  const item = useQuery<Notice>({
     queryKey: ['inbox', 'item', id],
-    queryFn: () => notices.get(id),
+    queryFn: ({ signal }) => notices.get(id, signal),
+    placeholderData: () => cache.getQueryData<{ items: Notice[] }>(['inbox', 1, false])?.items.find(n => n.id === id),
     enabled: valid,
     retry: false,
   });
@@ -209,7 +244,7 @@ function Detail({ id }: { id: string }) {
       {!n ? (
         <Pending query={item} />
       ) : (
-        <article className="panel up-item" data-unread={!n.readAt}>
+        <article className="panel up-item" data-unread={isUnread(n)}>
           <time className="muted">{new Date(n.createdAt).toLocaleString(document.documentElement.lang)}</time>
           <h2 dir="auto">{n.title}</h2>
           <p className="up-body" dir="auto">
@@ -217,11 +252,11 @@ function Detail({ id }: { id: string }) {
           </p>
           <div className="row">
             {link && <Link to={link}>{l('Open', 'فتح')}</Link>}
-            {!n.readAt && (
+            {isUnread(n) && (
               <Button
                 variant="secondary"
-                loading={action.isPending}
-                onClick={() => action.mutate({ run: () => notices.read(n.id), keys: ['inbox'] })}
+                disabled={pending}
+                onClick={() => mark(n.id)}
               >
                 {l('Mark read', 'تحديد كمقروء')}
               </Button>

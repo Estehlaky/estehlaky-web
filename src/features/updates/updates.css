@@ -40,39 +40,6 @@
 .up-result small {
   font-size: var(--fs-sm);
 }
-.up-count {
-  border-radius: 18px;
-  background: var(--signal);
-  color: #101b29;
-  padding: 1px 7px;
-  margin-inline-start: auto;
-  font-size: var(--fs-xs);
-}
-.up-bell {
-  position: relative;
-  display: grid;
-  place-items: center;
-  color: var(--text-2);
-  height: 36px;
-  width: 36px;
-  flex-shrink: 0;
-  border-radius: 50%;
-}
-.up-bell:hover,
-.up-bell.active {
-  color: var(--brand-text);
-  background: var(--brand-soft);
-}
-.up-bell span {
-  position: absolute;
-  top: 5px;
-  inset-inline-end: 6px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--signal);
-  border: 1px solid var(--surface);
-}
 .updates hr {
   width: 100%;
   border: 0;
@@ -132,3 +99,23 @@
 .up-item h2 a:hover {
   text-decoration: underline;
 }
+
+.scope-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.scope-choice svg { flex-shrink: 0; }
+.scope-choice:hover, .scope-choice[aria-pressed=true] { border-color: var(--brand); color: var(--brand); }
+.scope-results { display: grid; gap: 6px; max-height: 45dvh; overflow-y: auto; }

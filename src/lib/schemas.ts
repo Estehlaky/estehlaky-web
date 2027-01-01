@@ -1,14 +1,18 @@
 import { z } from 'zod';
 import type { TFunction } from 'i18next';
 import { PHONE_PATTERN, normalizePhone } from './phone';
+import { hasPasswordClasses } from './password';
 
 /**
  * Schemas are factories so validation messages follow the active language.
- * Rules mirror the API: passwords are 8 to 128 characters.
+ * Apply Identity requirements only when choosing a new password.
  */
 const required = (t: TFunction) => z.string().trim().min(1, t('validation.required'));
 const password = (t: TFunction) =>
-  z.string().min(8, t('validation.passwordMin')).max(128, t('validation.passwordMax'));
+  z.string()
+    .min(10, t('validation.passwordMin'))
+    .max(128, t('validation.passwordMax'))
+    .refine(hasPasswordClasses, t('auth.register.passwordHint'));
 const email = (t: TFunction) => required(t).email(t('validation.email'));
 const optionalPhone = (t: TFunction) =>
   z
@@ -21,11 +25,6 @@ const matches = <T extends { newPassword: string; confirmPassword: string }>(t: 
   check: (d: T) => d.newPassword === d.confirmPassword,
   params: { path: ['confirmPassword'], message: t('validation.passwordMismatch') },
 });
-
-export const loginSchema = (t: TFunction) =>
-  z.object({ identifier: z.string().trim().min(1, t('validation.identifierRequired')), password: z.string().min(1, t('validation.required')) });
-
-export const twoFactorSchema = (t: TFunction) => z.object({ code: code(t) });
 
 export const registerSchema = (t: TFunction) =>
   z.object({
@@ -57,6 +56,7 @@ export const profileSchema = (t: TFunction) =>
     fullName: z.string().trim().min(2, t('validation.nameMin')).max(200, t('validation.nameMax')),
     phoneNumber: optionalPhone(t),
     language: z.enum(['ar', 'en']),
+    theme: z.enum(['system', 'light', 'dark']),
   });
 
 export const propertyNameSchema = (t: TFunction) =>

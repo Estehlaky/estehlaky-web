@@ -1,12 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { retryEvent } from '@/api/connection';
+import { ErrorState } from '@/components/ui/feedback';
+import { errorMessage } from '@/lib/errorMessage';
+import { isTransient } from '@/api/errors';
 import { authApi } from '@/api/auth';
 import { meApi } from '@/api/me';
 import { onSessionEnded, refreshSession } from '@/api/client';
 import { tokens } from '@/api/tokens';
 import type { AuthResponseDto, UserDto } from '@/api/types';
-import { setLanguage } from '@/i18n';
+import { applyAppearance } from '@/lib/appearance';
 import { bootstrapSession } from './bootstrap';
 import { useToast } from '@/components/ui/Toast';
 
@@ -25,26 +29,40 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-/** The server holds the person's language preference; it wins over what the browser remembered. */
-function applyPreferredLanguage(user: UserDto): void {
-  if (user.preferredLanguage === 'ar' || user.preferredLanguage === 'en') void setLanguage(user.preferredLanguage);
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [state, setState] = useState<{ status: Status; user: UserDto | null }>({ status: 'loading', user: null });
+  const [state, setState] = useState<{ status: Status; user: UserDto | null }>(() => ({
+    status: tokens.hasSessionHint ? 'loading' : 'anonymous', user: null,
+  }));
+
+  const [bootError, setBootError] = useState<unknown>();
+  const [attempt, setAttempt] = useState(0);
+  const retryBoot = useCallback(() => {
+    setBootError(undefined);
+    setAttempt((x) => x + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!bootError) return;
+    window.addEventListener('online', retryBoot);
+    window.addEventListener(retryEvent, retryBoot);
+    return () => {
+      window.removeEventListener('online', retryBoot);
+      window.removeEventListener(retryEvent, retryBoot);
+    };
+  }, [bootError, retryBoot]);
 
   const signIn = useCallback((auth: AuthResponseDto) => {
     tokens.set(auth);
     setState({ status: 'authenticated', user: auth.user });
-    applyPreferredLanguage(auth.user);
+    applyAppearance(auth.user);
   }, []);
 
   const updateUser = useCallback((user: UserDto) => {
     setState((s) => (s.status === 'authenticated' ? { status: 'authenticated', user } : s));
-    applyPreferredLanguage(user);
+    applyAppearance(user);
   }, []);
 
   const signOut = useCallback(
@@ -57,11 +75,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
           await authApi.logout();
         } catch {
-          /* logout is best-effort: the local session is already gone */
+          toast.info(t('errors.localLogout'));
         }
       }
     },
-    [queryClient],
+    [queryClient, t, toast],
   );
 
   // Restore the session on load. A reload reuses this tab's access token; refresh only happens when it has expired.
@@ -69,6 +87,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     (async () => {
       try {
+        // Only the surviving mount should start a restore in React Strict Mode.
+        await Promise.resolve();
+        if (!active) return;
         const result = await bootstrapSession({
           restore: () => tokens.restore(),
           dropAccess: () => tokens.dropAccess(),
@@ -78,21 +99,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         if (!active) return;
         if (result.kind === 'restored') {
+          tokens.identify(result.user.id);
           setState({ status: 'authenticated', user: result.user });
-          applyPreferredLanguage(result.user);
+          applyAppearance(result.user);
         } else if (result.kind === 'refreshed') {
           signIn(result.auth);
         } else {
-          setState({ status: 'anonymous', user: null });
+          setState(previous => previous.status === 'loading' ? { status: 'anonymous', user: null } : previous);
         }
-      } catch {
-        if (active) setState({ status: 'anonymous', user: null });
+      } catch (error) {
+        if (active) setBootError(error);
       }
     })();
     return () => {
       active = false;
     };
-  }, [signIn]);
+  }, [signIn, attempt]);
 
   // The API reports a dead refresh token: return to sign-in with an explanation.
   useEffect(
@@ -106,6 +128,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(() => ({ ...state, signIn, updateUser, signOut }), [state, signIn, updateUser, signOut]);
+  if (bootError) {
+    return (
+      <main className="connection-recovery">
+        <ErrorState message={isTransient(bootError) && bootError.status !== 429
+          ? t('errors.restore') : errorMessage(bootError, t)} onRetry={retryBoot} />
+        <button className="btn btn-ghost" type="button" onClick={() => {
+          setBootError(undefined);
+          void signOut();
+        }}>{t('nav.signOut')}</button>
+      </main>
+    );
+  }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

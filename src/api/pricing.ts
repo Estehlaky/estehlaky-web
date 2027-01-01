@@ -39,15 +39,15 @@ const base = '/api/v1/electricity';
 
 export const pricingApi = {
   /** Omit the range to let the API select it from the meter's readings. */
-  analytics: async (meterId: string, range?: AnalyticsParams) => {
+  analytics: async (meterId: string, range?: AnalyticsParams, signal?: AbortSignal) => {
     const params = range ? queryString({ from: range.from, to: range.to }) : '';
-    const s = await request<ConsumptionSummaryDto>(`${base}/meters/${meterId}/analytics/summary${params}`);
+    const s = await request<ConsumptionSummaryDto>(`${base}/meters/${meterId}/analytics/summary${params}`, { signal });
     return { ...s, consumptionKwh: normalizeAnalyticsFigure(s.consumptionKwh), cost: normalizeAnalyticsFigure(s.cost) };
   },
 
   /** Every tariff version, newest effective date first. */
-  tariffs: async (f: TariffFilter = {}) =>
-    (await request<TariffDto[]>(`${base}/tariffs${queryString({ category: f.category, billingMode: f.billingMode })}`)).map(tariff),
+  tariffs: async (f: TariffFilter = {}, signal?: AbortSignal) =>
+    (await request<TariffDto[]>(`${base}/tariffs${queryString({ category: f.category, billingMode: f.billingMode })}`, { signal })).map(tariff),
 
   /** The tariff that applied, or applies, at a moment (default now). 404 Tariff.NotFound when there is none. */
   tariffInForce: async (f: TariffFilter, at?: string) =>

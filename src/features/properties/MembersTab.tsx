@@ -1,4 +1,9 @@
-import { useMemo, useState } from 'react';
+import { Pager } from '@/features/updates/Shared';
+import { useListPage } from '@/hooks/useListPage';
+import { Permissions } from './Permissions';
+import { useText } from '../updates/hooks';
+import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import { Crown, Ellipsis, UserMinus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { MemberDto, PropertyRole as Role } from '@/api/types';
@@ -8,35 +13,36 @@ import { Avatar } from '@/components/ui/Avatar';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorState, ListSkeleton } from '@/components/ui/feedback';
 import { Menu, type MenuItem } from '@/components/ui/Menu';
-import { RoleBadge, useRoleLabels } from '@/components/ui/RoleBadge';
+import { RoleBadge } from '@/components/ui/RoleBadge';
+import { useRoleLabels } from '@/hooks/useRoleLabels';
 import { useToast } from '@/components/ui/Toast';
 import { useFormat } from '@/hooks/useFormat';
 import { errorMessage } from '@/lib/errorMessage';
 import { ASSIGNABLE_ROLES, canRemoveMember, isOwner } from '@/lib/roles';
 import { usePropertyContext } from './propertyContext';
-import { useChangeRole, useMembers, useRemoveMember, useTransferOwnership } from './queries';
+import { useChangeRole, useMemberPage, useRemoveMember, useTransferOwnership } from './queries';
 
 export function MembersTab() {
   const { t } = useTranslation();
   const { property } = usePropertyContext();
   const user = useUser();
+  const navigate = useNavigate();
+  const l = useText();
+  const [editing, setEditing] = useState<MemberDto | null>(null);
   const toast = useToast();
   const fmt = useFormat();
   const roleLabels = useRoleLabels();
-  const members = useMembers(property.id);
+  const { page, setPage } = useListPage(property.id);
+  const members = useMemberPage(property.id, page);
   const changeRole = useChangeRole(property.id);
   const removeMember = useRemoveMember(property.id);
   const transfer = useTransferOwnership(property.id);
   const [removing, setRemoving] = useState<MemberDto | null>(null);
   const [promoting, setPromoting] = useState<MemberDto | null>(null);
 
-  const sorted = useMemo(
-    () => [...(members.data ?? [])].sort((a, b) => a.role - b.role || a.name.localeCompare(b.name)),
-    [members.data],
-  );
-
   if (members.isPending) return <ListSkeleton rows={4} />;
-  if (members.isError) return <ErrorState message={errorMessage(members.error, t)} onRetry={() => void members.refetch()} />;
+  if (members.isError)
+    return <ErrorState message={errorMessage(members.error, t)} onRetry={() => void members.refetch()} />;
 
   const iAmOwner = isOwner(property.myRole);
 
@@ -51,13 +57,25 @@ export function MembersTab() {
 
   return (
     <div className="stack-lg">
+      {editing && <Permissions key={property.id} member={editing} close={() => setEditing(null)} />}
       <ul className="panel panel-flush rows">
-        {sorted.map((m) => {
+        {members.data.items.map((m) => {
           const isSelf = m.userId === user.id;
           const canEditRole = iAmOwner && !isSelf && m.role !== PropertyRole.Owner;
           const items: MenuItem[] = [];
+          if (!isSelf) items.push({ label: l('Message privately', 'مراسلة خاصة'), onSelect: () => navigate('/messages?to=' + m.userId) });
+          if (
+            !isSelf &&
+            property.actions?.includes('ManagePermissions') &&
+            canRemoveMember(property.myRole, m.role)
+          )
+            items.push({ label: l('Manage permissions', 'إدارة الصلاحيات'), onSelect: () => setEditing(m) });
           if (canEditRole) {
-            items.push({ label: t('members.makeOwner'), icon: <Crown size={16} aria-hidden="true" />, onSelect: () => setPromoting(m) });
+            items.push({
+              label: t('members.makeOwner'),
+              icon: <Crown size={16} aria-hidden="true" />,
+              onSelect: () => setPromoting(m),
+            });
           }
           if (!isSelf && canRemoveMember(property.myRole, m.role)) {
             items.push({
@@ -90,7 +108,8 @@ export function MembersTab() {
                       changeRole.mutate(
                         { userId: m.userId, role },
                         {
-                          onSuccess: () => toast.success(t('members.roleChanged', { name: m.name, role: roleLabels[role] })),
+                          onSuccess: () =>
+                            toast.success(t('members.roleChanged', { name: m.name, role: roleLabels[role] })),
                           onError: (err) => toast.error(errorMessage(err, t)),
                         },
                       );
@@ -118,6 +137,7 @@ export function MembersTab() {
           );
         })}
       </ul>
+      <Pager page={page} set={setPage} more={members.data.hasMore} />
 
       <section className="panel">
         <h2>{t('roles.title')}</h2>

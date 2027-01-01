@@ -1,3 +1,4 @@
+import { newId } from '@/lib/newId';
 import { rolesFromToken } from '@/lib/jwt';
 import type { AuthResponseDto } from './types';
 
@@ -66,8 +67,19 @@ function warnServerNotUsingCookie(): void {
  * harmless "a session probably exists" flag.
  */
 let accessToken: string | null = null;
+let owner: string | null = null;
+let session = new AbortController();
+
+function endSession() {
+  void import('../features/tariffs/snapshot').then(m => m.forgetRates()).catch(() => {});
+  session.abort();
+  session = new AbortController();
+  owner = null;
+}
 
 export const tokens = {
+  get signal() { return session.signal; },
+  get owner() { return owner; },
   get access(): string | null {
     return accessToken;
   },
@@ -75,11 +87,17 @@ export const tokens = {
   get roles(): string[] {
     return rolesFromToken(accessToken);
   },
+  // A hint only. Authentication still requires the existing session verification.
+  get hasSessionHint(): boolean {
+    return !!accessToken || !!readTab(ACCESS_KEY) || read(HINT_KEY) === '1';
+  },
   /** Whether a refresh attempt is worth making. */
   get canRefresh(): boolean {
     return read(HINT_KEY) === '1';
   },
   set(auth: AuthResponseDto): void {
+    if (owner && owner !== auth.user.id) endSession();
+    owner = auth.user.id;
     accessToken = auth.accessToken;
     if (auth.refreshToken) warnServerNotUsingCookie();
     write(HINT_KEY, '1');
@@ -106,12 +124,16 @@ export const tokens = {
     writeTab(ACCESS_KEY, null);
     return false;
   },
+  identify(userId: string) {
+    owner = userId;
+  },
   /** Forget the access token only (the session may still be refreshable through the cookie). */
   dropAccess(): void {
     accessToken = null;
     writeTab(ACCESS_KEY, null);
   },
   clear(): void {
+    endSession();
     accessToken = null;
     writeTab(ACCESS_KEY, null);
     write(HINT_KEY, null);
@@ -122,7 +144,7 @@ export const tokens = {
 export function getDeviceId(): string {
   let id = read(DEVICE_KEY);
   if (!id) {
-    id = crypto.randomUUID();
+    id = newId();
     write(DEVICE_KEY, id);
   }
   return id;

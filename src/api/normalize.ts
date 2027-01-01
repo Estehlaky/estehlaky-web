@@ -1,3 +1,4 @@
+import { ApiError } from './errors';
 import { PropertyRole } from './types';
 import type { InvitationCreatedDto, InvitationDto, MemberDto, PropertyDto } from './types';
 
@@ -13,11 +14,12 @@ export function toRole(value: unknown): PropertyRole {
   return PropertyRole.Viewer; // least privilege when unknown
 }
 
-export const normalizeProperty = (p: PropertyDto): PropertyDto => ({
-  ...p,
-  myRole: toRole(p.myRole),
-  memberCount: Number(p.memberCount),
-});
+export function normalizeProperty(p: PropertyDto): PropertyDto {
+  // Shared sidebar data is rendered on every signed-in screen.
+  if (!p || typeof p.id !== 'string' || !p.id || typeof p.name !== 'string')
+    throw new ApiError(0, { failure: 'response' });
+  return { ...p, myRole: toRole(p.myRole), memberCount: Number(p.memberCount) };
+}
 export const normalizeMember = (m: MemberDto): MemberDto => ({ ...m, role: toRole(m.role) });
 export const normalizeInvitation = (i: InvitationDto): InvitationDto => ({ ...i, role: toRole(i.role) });
 export const normalizeInvitationCreated = (i: InvitationCreatedDto): InvitationCreatedDto => ({

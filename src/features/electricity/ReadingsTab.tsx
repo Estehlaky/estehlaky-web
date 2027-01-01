@@ -1,3 +1,4 @@
+import { useEntryIntent } from '@/features/dashboard/useEntryIntent';
 import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -22,7 +23,6 @@ import { endOfDayIso, fromLocalInput, startOfDayIso, startOfMonthIso, toLocalInp
 import { errorMessage } from '@/lib/errorMessage';
 import { applyServerFieldErrors } from '@/lib/formErrors';
 import { parseDecimal } from '@/lib/numbers';
-import { canEditEntry, canRecord } from '@/lib/roles';
 import { useMembers } from '@/features/properties/queries';
 import { useAmounts } from './labels';
 import { useMeterContext } from './meterContext';
@@ -40,7 +40,7 @@ export function ReadingsTab() {
   const toast = useToast();
   const fmt = useFormat();
   const amt = useAmounts(meter);
-  const canAdd = canRecord(property.myRole);
+  const canAdd = property.actions?.includes('AddRecord');
 
   const recent = useRecentReadings(meter.id);
   const members = useMembers(property.id);
@@ -56,7 +56,8 @@ export function ReadingsTab() {
   );
   const list = useReadings(meter.id, params, !rangeInvalid);
 
-  const [editing, setEditing] = useState<{ entry: ReadingDto | null } | null>(null);
+  const initialAdd = useEntryIntent('addEntry');
+  const [editing, setEditing] = useState<{ entry: ReadingDto | null } | null>(canAdd && initialAdd ? { entry: null } : null);
   const [deleting, setDeleting] = useState<ReadingDto | null>(null);
   const remove = useDeleteReading(meter.id);
 
@@ -140,7 +141,7 @@ export function ReadingsTab() {
             <ul className="panel panel-flush rows">
               {list.data.items.map((r) => {
                 const items: MenuItem[] = [];
-                if (canEditEntry(property.myRole, r.recordedByUserId, user.id)) {
+                if ((property.actions?.includes('EditRecord') || (property.editOwnRecord && r.recordedByUserId === user.id))) {
                   items.push(
                     { label: t('common.edit'), icon: <Pencil size={16} aria-hidden="true" />, onSelect: () => setEditing({ entry: r }) },
                     { label: t('common.delete'), icon: <Trash2 size={16} aria-hidden="true" />, tone: 'danger', onSelect: () => setDeleting(r) },
@@ -155,7 +156,7 @@ export function ReadingsTab() {
                         {r.secondaryValue !== null && <span className="muted num">{amt.egp(r.secondaryValue)}</span>}
                         {r.isMeterReset && <span className="badge badge-warning">{t('electricity.readings.resetBadge')}</span>}
                       </div>
-                      <span className="muted">{fmt.dateTime(r.observedAt)}</span>
+                      <span className="muted">{fmt.recordTime(r.observedAt)}</span>
                       {r.note && <span className="entry-note">{r.note}</span>}
                       {who && <span className="muted">{t('electricity.recordedBy', { name: who })}</span>}
                     </div>
@@ -212,18 +213,16 @@ function Summary({ meter, readings }: { meter: MeterDto; readings: ReadingDto[] 
   const month = useMonthRecharges(meter.id, startOfMonthIso(), prepaid);
 
   if (prepaid) {
-    const monthItems = month.data?.items ?? [];
-    const recharged = monthItems.reduce((sum, r) => sum + r.amount, 0);
+    const recharged = month.data?.totalAmountEgp;
     return (
       <div className="stats">
-        <Stat label={t('electricity.summary.latestBalance')} value={amt.primary(latest.value)} hint={fmt.dateTime(latest.observedAt)} />
+        <Stat label={t('electricity.summary.latestBalance')} value={amt.primary(latest.value)} hint={fmt.recordTime(latest.observedAt)} />
         {meter.unit === 'KiloWattHourAndEgp' && latest.secondaryValue !== null && (
-          <Stat label={t('electricity.summary.egpBalance')} value={amt.egp(latest.secondaryValue)} hint={fmt.dateTime(latest.observedAt)} />
+          <Stat label={t('electricity.summary.egpBalance')} value={amt.egp(latest.secondaryValue)} hint={fmt.recordTime(latest.observedAt)} />
         )}
         <Stat
           label={t('electricity.summary.rechargedMonth')}
-          value={month.data ? amt.egp(recharged) : '...'}
-          hint={month.data && month.data.totalCount > monthItems.length ? t('electricity.summary.atLeast') : undefined}
+          value={month.isPending ? '…' : recharged == null ? '—' : amt.egp(recharged)}
         />
       </div>
     );
@@ -232,7 +231,7 @@ function Summary({ meter, readings }: { meter: MeterDto; readings: ReadingDto[] 
   const usable = previous && !latest.isMeterReset && latest.value >= previous.value;
   return (
     <div className="stats">
-      <Stat label={t('electricity.summary.latestIndex')} value={amt.kwh(latest.value)} hint={fmt.dateTime(latest.observedAt)} />
+      <Stat label={t('electricity.summary.latestIndex')} value={amt.kwh(latest.value)} hint={fmt.recordTime(latest.observedAt)} />
       <Stat
         label={t('electricity.summary.usedSince')}
         value={usable ? amt.kwh(latest.value - previous.value) : '-'}
@@ -267,7 +266,7 @@ function ReadingForm({ meter, entry, onClose }: { meter: MeterDto; entry: Readin
     defaultValues: {
       value: entry ? String(entry.value) : '',
       secondaryValue: entry?.secondaryValue != null ? String(entry.secondaryValue) : '',
-      observedAt: toLocalInput(entry ? new Date(entry.observedAt) : new Date()),
+      observedAt: toLocalInput(entry ? new Date(entry.observedAt) : new Date(), true),
       isMeterReset: entry?.isMeterReset ?? false,
       note: entry?.note ?? '',
     },
@@ -280,7 +279,7 @@ function ReadingForm({ meter, entry, onClose }: { meter: MeterDto; entry: Readin
     const input = {
       value: parseDecimal(v.value) ?? 0,
       secondaryValue: dual ? parseDecimal(v.secondaryValue) : null,
-      observedAt: fromLocalInput(v.observedAt),
+      observedAt: fromLocalInput(v.observedAt, entry?.observedAt),
       isMeterReset: !prepaid && v.isMeterReset,
       note: v.note.trim() || null,
     };
@@ -323,7 +322,7 @@ function ReadingForm({ meter, entry, onClose }: { meter: MeterDto; entry: Readin
       <TextField
         label={t('electricity.readings.form.observedAt')}
         type="datetime-local"
-        max={toLocalInput(new Date())}
+        step={1} max={toLocalInput(new Date(), true)}
         error={errors.observedAt?.message}
         {...register('observedAt')}
       />

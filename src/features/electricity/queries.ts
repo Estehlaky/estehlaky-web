@@ -1,3 +1,6 @@
+import { closedRange, reportPolicy } from '@/api/readPolicy';
+import { invalidatePlanning } from '@/api/derivedCache';
+import { latest, readingRequest, visibleReadings } from './readingPage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { electricityApi } from '@/api/electricity';
 import { pricingApi } from '@/api/pricing';
@@ -9,15 +12,17 @@ export const elKeys = {
   meter: (id: string) => ['electricity', 'meter', id] as const,
   appliances: (id: string) => ['electricity', 'meter', id, 'appliances'] as const,
   readings: (id: string, p: PageParams) => ['electricity', 'meter', id, 'readings', p] as const,
-  recent: (id: string) => ['electricity', 'meter', id, 'readings', 'recent'] as const,
   recharges: (id: string, p: PageParams) => ['electricity', 'meter', id, 'recharges', p] as const,
   analytics: (id: string, range?: AnalyticsParams) => ['electricity', 'meter', id, 'analytics', range] as const,
   estimate: (id: string, kwh: number) => ['electricity', 'meter', id, 'estimate', kwh] as const,
   month: (id: string, from: string) => ['electricity', 'meter', id, 'recharges', 'month', from] as const,
 };
 
-export const useMeters = (propertyId: string) =>
-  useQuery({ queryKey: elKeys.meters(propertyId), queryFn: () => electricityApi.meters(propertyId) });
+export const useMeters = (propertyId: string, page: number) =>
+  useQuery({
+    queryKey: [...elKeys.meters(propertyId), 'page', page],
+    queryFn: () => electricityApi.meters(propertyId, page),
+  });
 
 export const useMeter = (id: string) =>
   useQuery({ queryKey: elKeys.meter(id), queryFn: () => electricityApi.meter(id), retry: false });
@@ -25,22 +30,23 @@ export const useMeter = (id: string) =>
 export const useAppliances = (id: string) =>
   useQuery({ queryKey: elKeys.appliances(id), queryFn: () => electricityApi.appliances(id) });
 
-export const useReadings = (id: string, params: PageParams, enabled = true) =>
-  useQuery({
-    queryKey: elKeys.readings(id, params),
-    queryFn: () => electricityApi.readings(id, params),
+export function useReadings(id: string, params: PageParams, enabled = true) {
+  const request = readingRequest(params);
+  return useQuery({
+    queryKey: elKeys.readings(id, request),
+    queryFn: () => electricityApi.readings(id, request),
     enabled,
-    placeholderData: (previous) => previous,
+    select: data => visibleReadings(data, params),
   });
+}
 
-/** The latest 30 readings feed both the summary cards and the chart. */
-export const useRecentReadings = (id: string) =>
-  useQuery({ queryKey: elKeys.recent(id), queryFn: () => electricityApi.readings(id, { page: 1, pageSize: 30 }) });
+/** The summary, chart and unfiltered first page share the same React Query entry. */
+export const useRecentReadings = (id: string) => useReadings(id, latest);
 
 export const useRecharges = (id: string, params: PageParams, enabled = true) =>
   useQuery({
     queryKey: elKeys.recharges(id, params),
-    queryFn: () => electricityApi.recharges(id, params),
+    queryFn: ({ signal }) => electricityApi.recharges(id, params, signal),
     enabled,
     placeholderData: (previous) => previous,
   });
@@ -48,7 +54,7 @@ export const useRecharges = (id: string, params: PageParams, enabled = true) =>
 export const useMonthRecharges = (id: string, from: string, enabled: boolean) =>
   useQuery({
     queryKey: elKeys.month(id, from),
-    queryFn: () => electricityApi.recharges(id, { from, page: 1, pageSize: 100 }),
+    queryFn: ({ signal }) => electricityApi.recharges(id, { from, page: 1, pageSize: 1 }, signal),
     enabled,
   });
 
@@ -56,7 +62,8 @@ export const useMonthRecharges = (id: string, from: string, enabled: boolean) =>
 export const useAnalytics = (id: string, range?: AnalyticsParams, enabled = true) =>
   useQuery({
     queryKey: elKeys.analytics(id, range),
-    queryFn: () => pricingApi.analytics(id, range),
+    queryFn: ({ signal }) => pricingApi.analytics(id, range, signal),
+    ...reportPolicy(closedRange(range)),
     enabled,
     retry: false,
   });
@@ -73,7 +80,10 @@ export const useEstimate = (id: string, kwh: number | null) =>
 /** Meter-level changes refresh everything electricity; entry-level changes refresh just that meter. */
 function useRefresh(meterId?: string) {
   const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey: meterId ? elKeys.meter(meterId) : elKeys.root });
+  return () => Promise.all([
+    client.invalidateQueries({ queryKey: meterId ? elKeys.meter(meterId) : elKeys.root }),
+    invalidatePlanning(client, meterId, !meterId),
+  ]);
 }
 
 export function useCreateMeter(propertyId: string) {
@@ -85,7 +95,10 @@ export function useUpdateMeter(id: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (v: { label: string; version: string; tierResetDay?: number }) => electricityApi.updateMeter(id, v),
-    onSuccess: () => client.invalidateQueries({ queryKey: elKeys.root }),
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: elKeys.root }),
+      invalidatePlanning(client, id, true),
+    ]),
     onError: () => client.invalidateQueries({ queryKey: elKeys.meter(id) }), // a stale version is the likely failure
   });
 }
@@ -96,6 +109,7 @@ export function useDeleteMeter(id: string) {
     mutationFn: () => electricityApi.removeMeter(id),
     onSuccess: () => {
       client.removeQueries({ queryKey: elKeys.meter(id) });
+      void invalidatePlanning(client, id, true);
       return client.invalidateQueries({ queryKey: elKeys.root });
     },
   });

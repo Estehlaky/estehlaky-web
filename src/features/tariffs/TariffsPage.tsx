@@ -1,3 +1,5 @@
+import { RefreshRead } from '@/components/ui/RefreshRead';
+import { canDisplay } from '@/api/readPolicy';
 import { useState } from 'react';
 import { Info, Plus, Receipt } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +21,7 @@ import { VerifyTariffButton } from './VerifyTariffButton';
 import { useInForceTariff, useTariffs } from './queries';
 
 export function TariffsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const labels = useLabels();
   const fmt = useFormat();
   const [params, setParams] = useSearchParams();
@@ -50,6 +52,12 @@ export function TariffsPage() {
         }
       />
 
+      {list.savedAt ? (
+        <div className="panel stack" role="status">
+          <p>{i18n.dir() === 'rtl' ? 'أسعار محفوظة للعرض فقط حتى التحقق من الخادم' : 'Saved rates for preview while awaiting verification'}</p>
+          <RefreshRead query={{ ...list, dataUpdatedAt: list.savedAt }} />
+        </div>
+      ) : <RefreshRead query={list} related={category && billing ? inForce : undefined} />}
       <div className="filters">
         <SelectField label={t('volume.utility')} value={utility ?? 'electricity'} onChange={(e) => {
           const kind = e.target.value;
@@ -77,7 +85,7 @@ export function TariffsPage() {
 
       {list.isPending ? (
         <ListSkeleton rows={3} />
-      ) : list.isError ? (
+      ) : !list.data || !canDisplay(list) ? (
         <ErrorState message={errorMessage(list.error, t)} onRetry={() => void list.refetch()} />
       ) : list.data.length === 0 ? (
         <EmptyState icon={<Receipt size={26} />} title={t('tariffs.empty.title')} body={t('tariffs.empty.body')} />
@@ -92,7 +100,7 @@ export function TariffsPage() {
                 <span className={tariff.isVerified ? 'badge badge-success' : 'badge badge-warning'}>
                   {tariff.isVerified ? t('tariffs.verified') : t('tariffs.unverified')}
                 </span>
-                {isAdmin && <VerifyTariffButton tariff={tariff} utility={utility} />}
+                {isAdmin && !list.savedAt && <VerifyTariffButton tariff={tariff} utility={utility} />}
               </div>
               <p className="muted">{t('tariffs.effective', { date: fmt.date(tariff.effectiveFrom) })}</p>
               {tariff.isVerified && tariff.verifiedAt && (

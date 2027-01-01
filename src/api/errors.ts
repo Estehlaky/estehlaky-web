@@ -1,17 +1,31 @@
-import { ERROR_CODES, type ErrorCode } from './errorCodes';
+import { ERROR_CODES, type ErrorCode } from './errorCodes.ts';
 
 export type FieldErrors = Record<string, string[]>;
 
+type Failure = 'network' | 'offline' | 'timeout' | 'response';
+interface ErrorOptions {
+  code?: ErrorCode;
+  detail?: string;
+  fieldErrors?: FieldErrors;
+  failure?: Failure;
+  uncertain?: boolean;
+}
+
 export class ApiError extends Error {
-  /** HTTP status; 0 means the request never reached the server. */
+  /** HTTP status; 0 means no usable response. A write may already have committed. */
   readonly status: number;
   readonly code?: ErrorCode;
   readonly fieldErrors: FieldErrors;
 
-  constructor(status: number, init: { code?: ErrorCode; detail?: string; fieldErrors?: FieldErrors } = {}) {
+  readonly failure?: Failure;
+  readonly uncertain: boolean;
+
+  constructor(status: number, init: ErrorOptions = {}) {
     super(init.detail ?? init.code ?? `HTTP ${status}`);
     this.name = 'ApiError';
     this.status = status;
+    this.failure = init.failure;
+    this.uncertain = init.uncertain ?? false;
     this.code = init.code;
     this.fieldErrors = init.fieldErrors ?? {};
   }
@@ -58,4 +72,8 @@ export function parseProblem(status: number, body: unknown): ApiError {
   const detail = typeof obj.detail === 'string' ? obj.detail : typeof obj.title === 'string' ? obj.title : undefined;
   const fieldErrors = parseFieldErrors(obj.fieldErrors ?? obj.errors);
   return new ApiError(status, { code, detail, fieldErrors });
+}
+
+export function isTransient(error: unknown): error is ApiError {
+  return error instanceof ApiError && [0, 408, 429, 499, 500, 502, 503, 504].includes(error.status);
 }

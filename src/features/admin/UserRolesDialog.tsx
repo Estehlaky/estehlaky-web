@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/auth/AuthContext';
 import type { AdminUserDto, RoleDto } from '@/api/types';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Dialog, DialogActions } from '@/components/ui/Dialog';
 import { SelectField } from '@/components/ui/Fields';
 import { Alert, ErrorState, ListSkeleton } from '@/components/ui/feedback';
@@ -39,6 +40,8 @@ function UserRolesBody({ user, onClose }: { user: AdminUserDto; onClose: () => v
     roles.data?.find((r) => r.name.toLowerCase() === roleName.toLowerCase());
   const held = new Set(user.roles.map((r) => r.toLowerCase()));
   const available = (roles.data ?? []).filter((r) => !held.has(r.name.toLowerCase()));
+  const name = user.fullName || user.email;
+  const revoking = confirming ? byName(confirming) : undefined;
   const isMe = me?.id === user.id;
 
   const giveRole = () => {
@@ -87,29 +90,12 @@ function UserRolesBody({ user, onClose }: { user: AdminUserDto; onClose: () => v
         <ul className="picker-list">
           {user.roles.map((roleName) => {
             const role = byName(roleName);
-            const sure = confirming === roleName;
             return (
               <li key={roleName} className="person-row">
-                <div>
-                  <span className="chip">{roleName}</span>
-                  {sure && isMe && roleName.toLowerCase() === 'admin' && (
-                    <p className="field-error">{t('admin.users.manage.selfAdminWarning')}</p>
-                  )}
-                </div>
-                {sure ? (
-                  <span className="row">
-                    <Button variant="danger" size="sm" loading={remove.isPending} disabled={!role} onClick={() => role && takeAway(role)}>
-                      {t('admin.users.manage.confirm')}
-                    </Button>
-                    <Button variant="secondary" size="sm" disabled={remove.isPending} onClick={() => setConfirming(null)}>
-                      {t('common.cancel')}
-                    </Button>
-                  </span>
-                ) : (
-                  <Button variant="secondary" size="sm" disabled={!role} onClick={() => { setError(null); setConfirming(roleName); }}>
-                    {t('admin.roles.members.remove')}
-                  </Button>
-                )}
+                <span className="chip">{roleName}</span>
+                <Button variant="secondary" size="sm" disabled={!role} onClick={() => { setError(null); setConfirming(roleName); }}>
+                  {t('admin.roles.members.remove')}
+                </Button>
               </li>
             );
           })}
@@ -135,6 +121,20 @@ function UserRolesBody({ user, onClose }: { user: AdminUserDto; onClose: () => v
         </div>
       )}
 
+      <ConfirmDialog
+        open={!!revoking}
+        title={t('admin.roles.members.removeTitle', { name })}
+        description={t('admin.roles.members.removeBody', { name, role: revoking?.name })}
+        confirmLabel={t('admin.users.manage.confirm')}
+        tone="danger"
+        loading={remove.isPending}
+        onClose={() => setConfirming(null)}
+        onConfirm={() => revoking && takeAway(revoking)}
+      >
+        {isMe && revoking?.name.toLowerCase() === 'admin' && (
+          <p className="field-error">{t('admin.users.manage.selfAdminWarning')}</p>
+        )}
+      </ConfirmDialog>
       <DialogActions>
         <Button variant="secondary" onClick={onClose}>
           {t('common.close')}

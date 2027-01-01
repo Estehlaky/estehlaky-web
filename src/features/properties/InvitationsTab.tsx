@@ -9,18 +9,18 @@ import { CopyButton } from '@/components/ui/CopyButton';
 import { Dialog, DialogActions } from '@/components/ui/Dialog';
 import { SelectField, TextField } from '@/components/ui/Fields';
 import { Alert, EmptyState, ErrorState, ListSkeleton } from '@/components/ui/feedback';
-import { RoleBadge, useRoleLabels } from '@/components/ui/RoleBadge';
+import { RoleBadge } from '@/components/ui/RoleBadge';
+import { useRoleLabels } from '@/hooks/useRoleLabels';
 import { useToast } from '@/components/ui/Toast';
 import { useFormat } from '@/hooks/useFormat';
 import { errorMessage } from '@/lib/errorMessage';
-import { canManage, invitableRoles } from '@/lib/roles';
+import { invitableRoles } from '@/lib/roles';
 import { usePropertyContext } from './propertyContext';
 import { useCancelInvitation, useCreateInvitation, useInvitations, useMembers } from './queries';
 
 export function InvitationsTab() {
   const { property } = usePropertyContext();
-  // Tenants and viewers cannot see invitations; send them back instead of showing a 403.
-  if (!canManage(property.myRole)) return <Navigate to="../members" replace />;
+  if (!property.actions?.includes('InviteTenantOrViewer')) return <Navigate to="../members" replace />;
   return <InvitationsPanel property={property} />;
 }
 
@@ -29,7 +29,7 @@ function InvitationsPanel({ property }: { property: PropertyDto }) {
   const toast = useToast();
   const fmt = useFormat();
   const roleLabels = useRoleLabels();
-  const roles = invitableRoles(property.myRole);
+  const roles = invitableRoles(property.myRole === PropertyRole.Owner ? PropertyRole.Owner : PropertyRole.Manager);
   const [role, setRole] = useState<Role>(PropertyRole.Tenant);
   const [created, setCreated] = useState<InvitationCreatedDto | null>(null);
 

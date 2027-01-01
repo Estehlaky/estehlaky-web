@@ -1,3 +1,5 @@
+import { RefreshRead } from '@/components/ui/RefreshRead';
+import { canDisplay, closedRange, reportPolicy } from '@/api/readPolicy';
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -8,9 +10,10 @@ import { TextField } from '@/components/ui/Fields';
 import { ErrorState, ListSkeleton } from '@/components/ui/feedback';
 import { MeterAnalyticsSummary } from '@/features/analytics/MeterAnalyticsSummary';
 import { useFormat } from '@/hooks/useFormat';
-import { toLocalInput } from '@/lib/dates';
+import { fromLocalInput, toLocalInput } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
-import { useVolumeMeter, volumeKeys } from './VolumeMeters';
+import { useVolumeMeter } from './volumeContext';
+import { volumeKeys } from './volumeKeys';
 
 const MAX_RANGE_MS = 365 * 24 * 60 * 60 * 1000;
 
@@ -29,11 +32,13 @@ function VolumeAnalytics() {
   const key = volumeKeys.analytics(utility, meter.id);
   const latest = useQuery({
     queryKey: [...key, 'latest'],
-    queryFn: () => volumeApi.analytics(utility, meter.id),
+    queryFn: ({ signal }) => volumeApi.analytics(utility, meter.id, undefined, signal),
+    ...reportPolicy(false),
   });
   const selected = useQuery({
     queryKey: [...key, range],
-    queryFn: () => volumeApi.analytics(utility, meter.id, range),
+    queryFn: ({ signal }) => volumeApi.analytics(utility, meter.id, range, signal),
+    ...reportPolicy(closedRange(range)),
     enabled: range !== undefined,
   });
   const query = range ? selected : latest;
@@ -48,16 +53,17 @@ function VolumeAnalytics() {
     event.preventDefault();
     if (!preset || !presetDates) return;
     if (!from || !to) return setRangeError('required');
+    if (!Number.isFinite(Date.parse(from)) || !Number.isFinite(Date.parse(to))) return setRangeError('invalid');
 
     // Keep the precise reading timestamps for fields that still match the default.
-    const start = new Date(from === presetDates.from ? preset.from : from);
-    const end = new Date(to === presetDates.to ? preset.to : to);
-    const span = end.getTime() - start.getTime();
+    const start = fromLocalInput(from, preset.from);
+    const end = fromLocalInput(to, preset.to);
+    const span = Date.parse(end) - Date.parse(start);
     if (!Number.isFinite(span) || span <= 0) return setRangeError('invalid');
     if (span > MAX_RANGE_MS) return setRangeError('tooLong');
 
     setRangeError(undefined);
-    setRange({ from: start.toISOString(), to: end.toISOString() });
+    setRange({ from: start, to: end });
   }
 
   return (
@@ -68,6 +74,7 @@ function VolumeAnalytics() {
             <h2>{t('electricity.analytics.title')}</h2>
             <p className="muted">{t('electricity.analytics.subtitle')}</p>
           </div>
+          {query.data && canDisplay(query) && <RefreshRead query={query} />}
         </div>
         {preset && (
           <form onSubmit={submit} noValidate>
@@ -91,8 +98,8 @@ function VolumeAnalytics() {
         )}
       </section>
       {query.isPending && <ListSkeleton rows={2} />}
-      {query.isError && <ErrorState message={errorMessage(query.error, t)} onRetry={() => void query.refetch()} />}
-      {query.data && (
+      {query.isError && (!query.data || !canDisplay(query)) && <ErrorState message={errorMessage(query.error, t)} onRetry={() => void query.refetch()} />}
+      {query.data && canDisplay(query) && (
         <MeterAnalyticsSummary summary={query.data} consumption={query.data.consumptionM3}
           tariffApplies={meter.billingMode === 'Postpaid' || meter.unit === 'CubicMeter'}
           formatConsumption={(value) => t('electricity.amount', { value: fmt.number(value), unit: t('volume.units.CubicMeter') })} />

@@ -35,6 +35,8 @@ export interface LoginTwoFactorDto {
 export type LoginResult = AuthResponseDto | LoginTwoFactorDto;
 
 export interface PropertyDto {
+  actions?: string[];
+  editOwnRecord?: boolean;
   id: string;
   name: string;
   myRole: PropertyRole;
@@ -87,6 +89,7 @@ export interface TwoFactorStatusDto {
 export type ProfileUpdateResult = AuthResponseDto | UserDto;
 
 export interface UpdateProfileInput {
+  theme?: 'system' | 'light' | 'dark';
   fullName?: string | null;
   phoneNumber?: string | null;
   language?: Language | null;
@@ -169,7 +172,14 @@ export interface PagedResult<T> {
   totalPages: number;
 }
 
+export interface OpeningReading {
+  value: number;
+  secondaryValue?: number;
+  observedAt?: string;
+}
+
 export interface CreateMeterInput {
+  openingReading?: OpeningReading;
   label: string;
   billingMode: BillingMode;
   unit: MeterUnit;
@@ -241,6 +251,7 @@ export interface AnalyticsFigureDto {
 }
 
 export interface MeterAnalyticsSummaryDto {
+  ledger?: import('../features/dashboard/contract').PeriodLedger | null;
   meterId: string;
   from: string;
   to: string;

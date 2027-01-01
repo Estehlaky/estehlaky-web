@@ -14,6 +14,7 @@ export function useFormat() {
     const locale = lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB';
     const dateFmt = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
     const dateTimeFmt = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+    const recordTimeFmt = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
     const numFmt = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
     const relFmt = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 
@@ -21,6 +22,7 @@ export function useFormat() {
       number: (n: number) => numFmt.format(n),
       date: (iso: string) => dateFmt.format(new Date(iso)),
       dateTime: (iso: string) => dateTimeFmt.format(new Date(iso)),
+      recordTime: (iso: string) => recordTimeFmt.format(new Date(iso)),
       relative: (iso: string) => {
         const seconds = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
         const abs = Math.abs(seconds);
