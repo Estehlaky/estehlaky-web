@@ -1,8 +1,12 @@
+import { RefreshRead } from '@/components/ui/RefreshRead';
+import { canDisplay, reportPolicy } from '@/api/readPolicy';
+import { useAccess } from '../properties/chat';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Wallet } from 'lucide-react';
+import { useConfirmation } from '@/components/ui/useConfirmation';
+import { Trash2, Wallet } from 'lucide-react';
 import { planning, type Advice, type Report } from '@/api/planning';
 import { Button } from '@/components/ui/Button';
 import { CheckField, TextField } from '@/components/ui/Fields';
@@ -30,15 +34,22 @@ export function Planning() {
   const l = useText();
   const title = l('Planning', 'التخطيط');
   useDocumentTitle(title);
-  const scopes = useScopes();
   const [params, setParams] = useSearchParams();
+  const requested = params.get('resource') || undefined;
+  const scopes = useScopes(true, requested);
   const now = new Date().toISOString().slice(0, 7);
   const [month, setMonth] = useState(now);
-  if (!scopes.data) return <Pending query={scopes} />;
-  const { properties, meters } = scopes.data;
-  const requested = params.get('resource');
-  const meter = meters.find((m) => m.id === requested);
-  const id = meter?.id ?? properties.find((p) => p.id === requested)?.id ?? properties[0]?.id;
+  const selected = scopes.data?.selected;
+  const meter = selected && selected.utility !== 'Property';
+  const id = selected?.id;
+  const access = useAccess(selected?.propertyId ?? '');
+  if (!scopes.data || scopes.isError) return (
+    <div className="updates">
+      <Pending query={scopes} />
+      {requested && scopes.isError && <Link to="/planning">{l('Reset selection', 'إعادة التحديد')}</Link>}
+    </div>
+  );
+  if (id && !access.isSuccess) return <Pending query={access} />;
   return (
     <div className="updates">
       <PageHeader
@@ -69,7 +80,11 @@ export function Planning() {
             />
           </div>
           {meter ? (
-            <Recommendations id={id} />
+            access.data?.actions.includes('ViewRecommendations') ? (
+              <Recommendations id={id} />
+            ) : (
+              <p>{l('Recommendations are disabled for this membership.', 'التوصيات غير متاحة لهذه العضوية.')}</p>
+            )
           ) : (
             <p className="muted">
               {l(
@@ -79,7 +94,14 @@ export function Planning() {
             </p>
           )}
           {month && month >= '1900-01' && month <= monthLimit(now) && (
-            <Budgets id={id} meter={!!meter} month={month} now={now} key={id + month} />
+            <Budgets
+              editable={!!access.data?.actions.includes('ManageBudget')}
+              id={id}
+              meter={!!meter}
+              month={month}
+              now={now}
+              key={id + month}
+            />
           )}
         </>
       )}
@@ -87,23 +109,37 @@ export function Planning() {
   );
 }
 
-function Budgets({ id, meter, month, now }: { id: string; meter: boolean; month: string; now: string }) {
+function Budgets({
+  editable,
+  id,
+  meter,
+  month,
+  now,
+}: {
+  editable: boolean;
+  id: string;
+  meter: boolean;
+  month: string;
+  now: string;
+}) {
   const l = useText();
+  const { ask, confirmation } = useConfirmation();
   const category = useCategory();
   const action = useAction();
   const toast = useToast();
   const history = useQuery({
     queryKey: ['budgets', id, month],
-    queryFn: () => planning.history(id, month),
-    staleTime: 0,
+    queryFn: ({ signal }) => planning.history(id, month, signal),
+    ...reportPolicy(month < now),
   });
-  if (!history.data) return <Pending query={history} />;
+  if (!history.data || !canDisplay(history)) return <Pending query={history} />;
   const row = history.data.find((r) => r.month === month + '-01');
   const limit = (name: string) => row?.results.find((x) => x.category === name)?.limit ?? '';
-  const keys = ['budgets', 'advice'];
+  const keys = ['budgets', 'advice', 'properties'];
   return (
     <>
-      {month >= now && (
+      {confirmation}
+      {editable && month >= now && (
         <form
           className="panel up-form"
           key={JSON.stringify([row?.thresholds, row?.results.map((r) => r.limit)])}
@@ -173,14 +209,19 @@ function Budgets({ id, meter, month, now }: { id: string; meter: boolean; month:
               <Button
                 variant="ghost"
                 disabled={action.isPending}
-                onClick={() => {
-                  if (confirm(l('Delete this budget?', 'حذف هذه الميزانية؟')))
-                    action.mutate({
-                      run: () => planning.remove(id, month),
-                      keys,
-                      success: l('Budget deleted', 'تم حذف الميزانية'),
-                    });
-                }}
+                onClick={() => ask({
+                  icon: Trash2,
+                  title: l('Delete this budget?', 'حذف الميزانية؟'),
+                  description: l('This removes the spending limit and its alerts for this month.',
+                    'سيُحذف حد الإنفاق والتنبيهات المرتبطة به لهذا الشهر.'),
+                  children: <div className="decision-summary"><bdi>{month}</bdi></div>,
+                  confirmLabel: l('Delete budget', 'حذف الميزانية'),
+                  onConfirm: () => action.mutate({
+                    run: () => planning.remove(id, month),
+                    keys,
+                    success: l('Budget deleted', 'تم حذف الميزانية'),
+                  }),
+                })}
               >
                 {l('Delete budget', 'حذف الميزانية')}
               </Button>
@@ -193,9 +234,7 @@ function Budgets({ id, meter, month, now }: { id: string; meter: boolean; month:
           {l('Six months through ', 'ستة أشهر حتى ')}
           {month}
         </h2>
-        <Button variant="secondary" onClick={() => void history.refetch()}>
-          {l('Refresh', 'تحديث')}
-        </Button>
+        <RefreshRead query={history} />
       </div>
       {!history.data.length && (
         <p className="panel">{l('No budgets in this period.', 'لا توجد ميزانيات في هذه الفترة.')}</p>
@@ -263,15 +302,20 @@ function Recommendations({ id }: { id: string }) {
   const l = useText();
   const category = useCategory();
   const value = useValue();
-  const data = useQuery({ queryKey: ['advice', id], queryFn: () => planning.advice(id), staleTime: 0 });
-  if (!data.data) return <Pending query={data} />;
+  const data = useQuery({
+    queryKey: ['advice', id, i18n.language],
+    queryFn: ({ signal }) => planning.advice(id, signal),
+    ...reportPolicy(false),
+  });
+  if (!data.data || !canDisplay(data)) return <Pending query={data} />;
   const a: Advice = data.data;
   const egp = l(' EGP', ' جنيه');
   return (
     <section className="panel">
-      <h2>
-        {l('This month', 'هذا الشهر')} · {category(a.utility)} · {a.label}
-      </h2>
+      <div className="up-bar">
+        <h2>{l('This month', 'هذا الشهر')} · {category(a.utility)} · {a.label}</h2>
+        <RefreshRead query={data} />
+      </div>
       <div className="up-grid up-stats">
         <div>
           {l('Efficiency', 'الكفاءة')}
@@ -325,8 +369,9 @@ function Recommendations({ id }: { id: string }) {
       {a.nextTier && (
         <div className="up-note">
           {l('Until the next tier', 'حتى الشريحة التالية')} {value(a.nextTier.unitsLeft, ' ' + a.unit)} ·{' '}
-          {l('Cut projected usage by', 'خفض الاستهلاك المتوقع بمقدار')} {value(a.nextTier.unitsToCut, ' ' + a.unit)} ·{' '}
-          {l('Potential savings', 'التوفير المحتمل')} {value(a.nextTier.potentialSavingsEgp, egp)}
+          {l('Cut projected usage by', 'خفض الاستهلاك المتوقع بمقدار')}{' '}
+          {value(a.nextTier.unitsToCut, ' ' + a.unit)} · {l('Potential savings', 'التوفير المحتمل')}{' '}
+          {value(a.nextTier.potentialSavingsEgp, egp)}
         </div>
       )}
       <h3>{l('Previous months', 'الشهور السابقة')}</h3>

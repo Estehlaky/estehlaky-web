@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Send } from 'lucide-react';
+import { useConfirmation } from '@/components/ui/useConfirmation';
+import { CalendarClock, CalendarX2, Send, Trash2 } from 'lucide-react';
 import { announcements, type Copy, type Recipient } from '@/api/updates';
 import { Button } from '@/components/ui/Button';
 import { SelectField, TextAreaField, TextField } from '@/components/ui/Fields';
@@ -23,6 +24,7 @@ function Composer({ admin }: { admin: boolean }) {
   const toast = useToast();
   const navigate = useNavigate();
   const key = useIdempotencyKey();
+  const { ask, confirmation } = useConfirmation();
   const action = useAction();
   const [mode, setMode] = useState('users');
   const [search, setSearch] = useState('');
@@ -33,9 +35,9 @@ function Composer({ admin }: { admin: boolean }) {
   const [copy, setCopy] = useState(blank);
   const templates = useQuery({ queryKey: ['templates', admin], queryFn: api.templates });
   const matches = useQuery({
-    queryKey: ['recipients', term],
+    queryKey: ['recipients', admin, search.trim()],
     queryFn: ({ signal }) => api.recipients(term, signal),
-    enabled: mode === 'users' && term.length >= 2,
+    enabled: mode === 'users' && term === search.trim() && term.length >= 2,
     retry: false,
     gcTime: 0,
   });
@@ -90,29 +92,39 @@ function Composer({ admin }: { admin: boolean }) {
             : mode === 'users'
               ? people.map((x) => x.fullName || x.id).join(', ')
               : field('role') || field('utility');
-        if (
-          !window.confirm(
-            [
-              time ? l('Schedule announcement?', 'جدولة الإعلان؟') : l('Send now?', 'إرسال الآن؟'),
-              target,
-              text.title,
-              time,
-            ].join('\n'),
-          )
-        )
-          return;
-        const requestId = key.keyFor(payload);
-        action.mutate({
-          run: () => api.send({ ...payload, requestId }),
-          keys: ['campaigns', 'inbox'],
-          success: time ? l('Scheduled', 'تمت الجدولة') : l('Queued for delivery', 'تمت إضافة الرسالة للإرسال'),
-          done: () => {
-            key.done();
-            navigate('/notifications/history');
+        ask({
+          icon: time ? CalendarClock : Send,
+          tone: 'primary',
+          title: time ? l('Schedule announcement?', 'جدولة الإعلان؟') : l('Send announcement now?', 'إرسال الإعلان الآن؟'),
+          description: time
+            ? l('Review the audience and local send time.', 'راجع المستلمين وموعد الإرسال بالتوقيت المحلي.')
+            : l('Check who will receive this announcement.', 'راجع المستلمين قبل الإرسال.'),
+          children: (
+            <div className="decision-summary">
+              <strong><bdi>{text.title}</bdi></strong>
+              <div>{l('To', 'إلى')} · <bdi>{target}</bdi></div>
+              {time && <time dateTime={time}>{new Date(time).toLocaleString(l('en', 'ar'))}</time>}
+            </div>
+          ),
+          confirmLabel: time ? l('Schedule', 'جدولة') : l('Send now', 'إرسال الآن'),
+          onConfirm: () => {
+            if (time && Date.parse(time) <= Date.now())
+              return toast.error(l('Choose a future time.', 'اختر وقتاً في المستقبل.'));
+            const requestId = key.keyFor(payload);
+            action.mutate({
+              run: () => api.send({ ...payload, requestId }),
+              keys: ['campaigns', 'inbox'],
+              success: time ? l('Scheduled', 'تمت الجدولة') : l('Queued for delivery', 'تمت إضافة الرسالة للإرسال'),
+              done: () => {
+                key.done();
+                navigate('/notifications/history');
+              },
+            });
           },
         });
       }}
     >
+      {confirmation}
       <h2>{l('New announcement', 'إعلان جديد')}</h2>
       <SelectField label={l('Audience', 'المستلمون')} value={mode} onChange={(e) => setMode(e.target.value)}>
         <option value="users">{l('Selected accounts', 'حسابات محددة')}</option>
@@ -275,10 +287,13 @@ function Composer({ admin }: { admin: boolean }) {
             <Button
               variant="ghost"
               disabled={action.isPending}
-              onClick={() => {
-                if (confirm(l('Delete shared template?', 'حذف القالب المشترك؟')))
-                  action.mutate({ run: () => api.remove(template), keys: ['templates'], done: () => choose('') });
-              }}
+              onClick={() => ask({
+                icon: Trash2,
+                title: l('Delete shared template?', 'حذف القالب المشترك؟'),
+                description: l('Other senders will no longer be able to use it.', 'لن يتمكن المرسلون الآخرون من استخدام هذا القالب.'),
+                confirmLabel: l('Delete template', 'حذف القالب'),
+                onConfirm: () => action.mutate({ run: () => api.remove(template), keys: ['templates'], done: () => choose('') }),
+              })}
             >
               {l('Delete template', 'حذف القالب')}
             </Button>
@@ -323,6 +338,7 @@ function Composer({ admin }: { admin: boolean }) {
 function History({ admin }: { admin: boolean }) {
   const l = useText();
   const fmt = useFormat();
+  const { ask, confirmation } = useConfirmation();
   const action = useAction();
   const [page, set] = useState(1);
   const api = announcements(admin);
@@ -334,6 +350,7 @@ function History({ admin }: { admin: boolean }) {
   if (!history.data) return <Pending query={history} />;
   return (
     <>
+      {confirmation}
       <div className="up-bar">
         <h2>{admin ? l('All announcements', 'كل الإعلانات') : l('My announcements', 'إعلاناتي')}</h2>
         <Button variant="secondary" onClick={() => void history.refetch()}>
@@ -366,10 +383,15 @@ function History({ admin }: { admin: boolean }) {
                 size="sm"
                 variant="danger"
                 disabled={action.isPending}
-                onClick={() => {
-                  if (confirm(l('Cancel this scheduled announcement?', 'إلغاء الإعلان المجدول؟')))
-                    action.mutate({ run: () => api.cancel(r.id), keys: ['campaigns'] });
-                }}
+                onClick={() => ask({
+                  icon: CalendarX2,
+                  title: l('Cancel scheduled announcement?', 'إلغاء الإعلان المجدول؟'),
+                  description: l('The announcement will not be sent.', 'لن يُرسل هذا الإعلان إلى المستلمين.'),
+                  children: <div className="decision-summary"><bdi>{r.title}</bdi></div>,
+                  confirmLabel: l('Cancel send', 'إلغاء الإرسال'),
+                  cancelLabel: l('Keep scheduled', 'إبقاء الجدولة'),
+                  onConfirm: () => action.mutate({ run: () => api.cancel(r.id), keys: ['campaigns'] }),
+                })}
               >
                 {l('Cancel send', 'إلغاء الإرسال')}
               </Button>

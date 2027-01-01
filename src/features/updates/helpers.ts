@@ -1,5 +1,6 @@
 export function internalLink(link?: string | null) {
   if (!link || !/^\/(?!\/)[a-zA-Z0-9/_#.?=&-]*$/.test(link) || link.includes('..')) return null;
+  if (/^\/messages(?:\/[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12})?$/i.test(link)) return link;
   const plan = /^\/notifications\.html#planning(?:-([\da-f-]{36}))?$/i.exec(link);
   if (plan) return plan[1] ? '/planning?resource=' + plan[1] : '/planning';
   if (link === '/notifications.html') return '/notifications';
