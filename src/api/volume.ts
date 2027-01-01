@@ -1,7 +1,8 @@
+import { getPage } from './listPage';
 import { request } from './client';
 import { normalizeAnalyticsFigure, queryString } from './shared';
 import type {
-  AnalyticsParams, BillingMode, CreateTariffInput, MeterCategory, PagedResult, PageParams, ReadingDto, RechargeDto,
+  AnalyticsParams, BillingMode, OpeningReading, CreateTariffInput, MeterCategory, PagedResult, PageParams, ReadingDto, RechargeDto,
   SetTariffVerificationInput, TariffDto, TariffFilter, VolumeConsumptionSummaryDto,
 } from './types';
 
@@ -10,6 +11,7 @@ export type VolumeUnit = 'CubicMeter' | 'Egp' | 'CubicMeterAndEgp';
 export type VolumePeriod = 'Day' | 'Week' | 'Month' | 'Year';
 
 export interface VolumeMeterInput {
+  openingReading?: OpeningReading;
   label: string;
   billingMode: BillingMode;
   unit: VolumeUnit;
@@ -19,7 +21,7 @@ export interface VolumeMeterInput {
   expectedConsumptionValue: number | null;
 }
 
-export interface VolumeMeterDto extends VolumeMeterInput {
+export interface VolumeMeterDto extends Omit<VolumeMeterInput, 'openingReading'> {
   id: string;
   propertyId: string;
   version: string;
@@ -56,7 +58,8 @@ const filter = (f: TariffFilter, at?: string) => queryString({ category: f.categ
 const recordQuery = (p: PageParams) => queryString({ page: p.page, pageSize: p.pageSize, from: p.from, to: p.to });
 
 export const volumeApi = {
-  meters: (u: VolumeUtility, propertyId: string) => request<VolumeMeterDto[]>(propertyMeters(u, propertyId)),
+  meters: (u: VolumeUtility, propertyId: string, page: number) =>
+    getPage<VolumeMeterDto>(propertyMeters(u, propertyId), page),
   meter: (u: VolumeUtility, id: string) => request<VolumeMeterDto>(meter(u, id)),
   createMeter: (u: VolumeUtility, propertyId: string, body: VolumeMeterInput, idempotencyKey: string) =>
     request<VolumeMeterDto>(propertyMeters(u, propertyId), { method: 'POST', body, idempotencyKey }),
@@ -65,7 +68,7 @@ export const volumeApi = {
   deleteMeter: (u: VolumeUtility, id: string) => request<void>(meter(u, id), { method: 'DELETE' }),
 
   readings: (u: VolumeUtility, id: string, p: PageParams) => request<PagedResult<ReadingDto>>(`${meter(u, id)}/readings${recordQuery(p)}`),
-  recharges: (u: VolumeUtility, id: string, p: PageParams) => request<PagedResult<RechargeDto>>(`${meter(u, id)}/recharges${recordQuery(p)}`),
+  recharges: (u: VolumeUtility, id: string, p: PageParams) => request<PagedResult<RechargeDto> & { totalAmountEgp?: number }>(`${meter(u, id)}/recharges${recordQuery(p)}`),
   createReading: (u: VolumeUtility, id: string, body: VolumeReadingInput, idempotencyKey: string) =>
     request<ReadingDto>(`${meter(u, id)}/readings`, { method: 'POST', body, idempotencyKey }),
   updateReading: (u: VolumeUtility, id: string, body: VolumeReadingInput & { version: string }) =>
@@ -79,11 +82,11 @@ export const volumeApi = {
 
   estimate: (u: VolumeUtility, id: string, consumptionM3: number, at?: string) =>
     request<VolumeEstimateDto>(`${meter(u, id)}/pricing/estimate${queryString({ consumptionM3, at })}`),
-  analytics: async (u: VolumeUtility, id: string, range?: AnalyticsParams) => {
-    const s = await request<VolumeConsumptionSummaryDto>(`${meter(u, id)}/analytics/summary${queryString({ from: range?.from, to: range?.to })}`);
+  analytics: async (u: VolumeUtility, id: string, range?: AnalyticsParams, signal?: AbortSignal) => {
+    const s = await request<VolumeConsumptionSummaryDto>(`${meter(u, id)}/analytics/summary${queryString({ from: range?.from, to: range?.to })}`, { signal });
     return { ...s, consumptionM3: normalizeAnalyticsFigure(s.consumptionM3), cost: normalizeAnalyticsFigure(s.cost) };
   },
-  tariffs: async (u: VolumeUtility, f: TariffFilter) => (await request<ApiVolumeTariff[]>(`${tariffs(u)}${filter(f)}`)).map(tariff),
+  tariffs: async (u: VolumeUtility, f: TariffFilter, signal?: AbortSignal) => (await request<ApiVolumeTariff[]>(`${tariffs(u)}${filter(f)}`, { signal })).map(tariff),
   tariffInForce: async (u: VolumeUtility, f: TariffFilter) => tariff(await request<ApiVolumeTariff>(`${tariffs(u)}/current${filter(f)}`)),
   createTariff: async (u: VolumeUtility, name: string, { note, ...input }: CreateTariffInput, idempotencyKey: string) =>
     tariff(await request<ApiVolumeTariff>(tariffs(u), { method: 'POST', body: { ...input, name, sourceNote: note }, idempotencyKey })),

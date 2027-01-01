@@ -1,84 +1,35 @@
+import { useOpeningReading } from '@/features/analytics/OpeningReadingFields';
+import { MeterCards } from '@/features/dashboard/MeterCards';
+import { useEntryIntent } from '@/features/dashboard/useEntryIntent';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronRight, Plus, Zap } from 'lucide-react';
 import type { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Dialog, DialogActions } from '@/components/ui/Dialog';
 import { SelectField, TextField } from '@/components/ui/Fields';
-import { Alert, EmptyState, ErrorState, ListSkeleton } from '@/components/ui/feedback';
+import { Alert } from '@/components/ui/feedback';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errorMessage';
 import { applyServerFieldErrors } from '@/lib/formErrors';
-import { canManage } from '@/lib/roles';
 import { usePropertyContext } from '@/features/properties/propertyContext';
 import { useLabels } from './labels';
-import { useCreateMeter, useMeters } from './queries';
+import { useCreateMeter } from './queries';
 import { meterCreateSchema } from './schemas';
 
 export function MetersTab() {
   const { t } = useTranslation();
   const { property } = usePropertyContext();
-  const labels = useLabels();
-  const meters = useMeters(property.id);
-  const [adding, setAdding] = useState(false);
-  const canAdd = canManage(property.myRole);
-
-  const addButton = canAdd && (
-    <Button icon={<Plus size={16} aria-hidden="true" />} onClick={() => setAdding(true)}>
-      {t('electricity.meters.add')}
-    </Button>
-  );
-
+  const canAdd = property.actions?.includes('ManageMeters');
+  const initial = useEntryIntent('addMeter');
+  const [adding, setAdding] = useState(!!canAdd && initial);
   return (
     <div className="stack-lg">
-      <div className="section-head">
-        <div>
-          <h2>{t('electricity.meters.title')}</h2>
-          <p className="muted">{t('electricity.meters.subtitle')}</p>
-        </div>
-        {meters.data && meters.data.length > 0 && addButton}
-      </div>
-
-      {meters.isPending ? (
-        <ListSkeleton rows={2} />
-      ) : meters.isError ? (
-        <ErrorState message={errorMessage(meters.error, t)} onRetry={() => void meters.refetch()} />
-      ) : meters.data.length === 0 ? (
-        <EmptyState
-          icon={<Zap size={26} />}
-          title={t('electricity.meters.empty.title')}
-          body={canAdd ? t('electricity.meters.empty.body') : t('electricity.meters.empty.bodyReadOnly')}
-          actions={addButton || undefined}
-        />
-      ) : (
-        <ul className="panel panel-flush rows">
-          {meters.data.map((m) => (
-            <li key={m.id}>
-              <Link to={`/properties/${property.id}/electricity/${m.id}`} className="row-item row-link">
-                <span className="device-icon" aria-hidden="true">
-                  <Zap size={20} />
-                </span>
-                <div className="row-main">
-                  <strong className="truncate">{m.label}</strong>
-                  <span className="muted">
-                    {t('electricity.meters.meta', { unit: labels.unit[m.unit], category: labels.category[m.category] })}
-                  </span>
-                </div>
-                <span className={m.billingMode === 'Prepaid' ? 'badge badge-manager' : 'badge badge-viewer'}>
-                  {labels.billing[m.billingMode]}
-                </span>
-                <ChevronRight size={18} className="flip row-chevron" aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
+      <MeterCards utility={'electricity'} propertyId={property.id} add={canAdd ? () => setAdding(true) : undefined} />
       <Dialog
-        open={adding}
+        open={!!canAdd && adding}
         onClose={() => setAdding(false)}
         title={t('electricity.meters.form.title')}
         description={t('electricity.meters.form.description')}
@@ -110,6 +61,7 @@ function CreateMeterForm({ propertyId, onClose }: { propertyId: string; onClose:
   });
   const create = useCreateMeter(propertyId);
   const billingMode = watch('billingMode');
+  const opening = useOpeningReading(watch('unit'), billingMode === 'Prepaid');
 
   // Postpaid meters only measure kWh; keep the choice valid when the mode changes.
   useEffect(() => {
@@ -121,9 +73,11 @@ function CreateMeterForm({ propertyId, onClose }: { propertyId: string; onClose:
       className="stack"
       noValidate
       onSubmit={handleSubmit((v) => {
+        if (opening.error) return setFormError(opening.error);
         setFormError(null);
         create.mutate(
           {
+            openingReading: opening.reading,
             label: v.label.trim(),
             billingMode: v.billingMode,
             unit: v.unit,
@@ -172,6 +126,7 @@ function CreateMeterForm({ propertyId, onClose }: { propertyId: string; onClose:
         />
       </div>
       <p className="field-hint">{t('electricity.meters.form.tierResetHint')}</p>
+      {opening.fields}
       <Alert tone="info">{t('electricity.meters.form.permanent')}</Alert>
       <DialogActions>
         <Button variant="secondary" onClick={onClose}>

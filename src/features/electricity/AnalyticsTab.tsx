@@ -1,3 +1,5 @@
+import { RefreshRead } from '@/components/ui/RefreshRead';
+import { canDisplay } from '@/api/readPolicy';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AnalyticsParams } from '@/api/types';
@@ -5,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Fields';
 import { ErrorState, ListSkeleton } from '@/components/ui/feedback';
 import { MeterAnalyticsSummary } from '@/features/analytics/MeterAnalyticsSummary';
-import { completedBillingCycle, endOfDayIso, startOfDayIso, todayInput, toLocalDate } from '@/lib/dates';
+import { completedBillingCycle, fromLocalInput, toLocalInput } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
 import { useAmounts } from './labels';
 import { useMeterContext } from './meterContext';
@@ -29,8 +31,8 @@ export function AnalyticsTab() {
   const [selection, setSelection] = useState<DateSelection | null>(null);
   const custom = selection?.meterId === meter.id ? selection : null;
   const cycle = custom?.cycle;
-  const presetFrom = preset ? toLocalDate(new Date(preset.from)) : '';
-  const presetTo = preset ? toLocalDate(new Date(preset.to)) : '';
+  const presetFrom = preset ? toLocalInput(new Date(preset.from), true) : '';
+  const presetTo = preset ? toLocalInput(new Date(preset.to), true) : '';
   const from = custom?.from ?? presetFrom;
   const to = custom?.to ?? presetTo;
 
@@ -38,12 +40,13 @@ export function AnalyticsTab() {
     if (custom?.cycle) return custom.cycle.range;
     if (!custom?.from || !custom.to || !preset || custom.from > custom.to) return undefined;
 
+    if (!Number.isFinite(Date.parse(custom.from)) || !Number.isFinite(Date.parse(custom.to))) return undefined;
     return {
       // Keep the reading-aligned instant when the person leaves either preset date in place.
-      from: custom.from === presetFrom ? preset.from : startOfDayIso(custom.from),
-      to: custom.to === presetTo ? preset.to : custom.to === todayInput() ? new Date().toISOString() : endOfDayIso(custom.to),
+      from: fromLocalInput(custom.from, preset.from),
+      to: fromLocalInput(custom.to, preset.to),
     };
-  }, [custom, preset, presetFrom, presetTo]);
+  }, [custom, preset]);
 
   let rangeError: string | undefined;
   if (custom) {
@@ -58,7 +61,7 @@ export function AnalyticsTab() {
 
   const selected = useAnalytics(meter.id, params, params !== undefined && !rangeError);
   const query = custom ? selected : latest;
-  const summary = rangeError ? undefined : query.data;
+  const summary = rangeError || !canDisplay(query) ? undefined : query.data;
   const tariffApplies = meter.billingMode === 'Postpaid' || meter.unit === 'KiloWattHour';
 
   const selectCycle = (monthsBack: number) => {
@@ -66,8 +69,8 @@ export function AnalyticsTab() {
     const range = completedBillingCycle(preset.to, meter.tierResetDay, monthsBack);
     setSelection({
       meterId: meter.id,
-      from: toLocalDate(new Date(range.from)),
-      to: toLocalDate(new Date(range.to)),
+      from: toLocalInput(new Date(range.from), true),
+      to: toLocalInput(new Date(range.to), true),
       cycle: { range, monthsBack },
     });
   };
@@ -80,13 +83,14 @@ export function AnalyticsTab() {
             <h2>{t('electricity.analytics.title')}</h2>
             <p className="muted">{t('electricity.analytics.subtitle')}</p>
           </div>
+          {summary && <RefreshRead query={query} />}
         </div>
         {preset && (
           <>
             <div className="filters">
-              <TextField label={t('electricity.filters.from')} type="date" value={from} max={to || todayInput()}
+              <TextField label={t('electricity.filters.from')} type="datetime-local" step={1} value={from} max={to || undefined}
                 onChange={(e) => setSelection({ meterId: meter.id, from: e.target.value, to })} />
-              <TextField label={t('electricity.filters.to')} type="date" value={to} min={from || undefined} max={todayInput()}
+              <TextField label={t('electricity.filters.to')} type="datetime-local" step={1} value={to} min={from || undefined}
                 onChange={(e) => setSelection({ meterId: meter.id, from, to: e.target.value })} />
               {cycle ? (
                 <>
@@ -117,7 +121,7 @@ export function AnalyticsTab() {
       </section>
 
       {!rangeError && query.isPending && <ListSkeleton rows={2} />}
-      {!rangeError && query.isError && (
+      {!rangeError && !summary && query.isError && (
         <ErrorState message={errorMessage(query.error, t)} onRetry={() => void query.refetch()} />
       )}
       {summary && (

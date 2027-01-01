@@ -1,10 +1,18 @@
+import { useTranslation } from 'react-i18next';
+import { useUser } from '@/auth/AuthContext';
+import { tokens } from '@/api/tokens';
+import { isTransient } from '@/api/errors';
+import { env } from '@/config/env';
+import { recallRates, rememberRates } from './snapshot';
+import { catalogPolicy } from '@/api/readPolicy';
+import { invalidatePlanning } from '@/api/derivedCache';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/api/errors';
 import { pricingApi } from '@/api/pricing';
 import type { BillingMode, CreateTariffInput, MeterCategory, SetTariffVerificationInput, TariffFilter } from '@/api/types';
 import { volumeApi, type VolumeUtility } from '@/api/volume';
 import { elKeys } from '@/features/electricity/queries';
-import { volumeKeys } from '@/features/volume/VolumeMeters';
+import { volumeKeys } from '@/features/volume/volumeKeys';
 
 export const tariffKeys = {
   root: ['tariffs'] as const,
@@ -12,8 +20,30 @@ export const tariffKeys = {
   inForce: (category: MeterCategory, billingMode: BillingMode, utility?: VolumeUtility) => ['tariffs', 'in-force', utility ?? 'electricity', category, billingMode] as const,
 };
 
-export const useTariffs = (filter: TariffFilter, utility?: VolumeUtility) =>
-  useQuery({ queryKey: tariffKeys.list(filter, utility), queryFn: async () => utility ? volumeApi.tariffs(utility, filter) : pricingApi.tariffs(filter) });
+export function useTariffs(filter: TariffFilter, utility?: VolumeUtility) {
+  const { i18n } = useTranslation();
+  const user = useUser();
+  const key = [...tariffKeys.list(filter, utility), user.id, i18n.language];
+  const scope = JSON.stringify([env.apiBaseUrl, ...key]);
+  const client = useQueryClient();
+  const snapshot = useQuery({
+    queryKey: ['saved-rates', ...key], queryFn: () => recallRates(scope),
+    enabled: !client.getQueryData(key), gcTime: 0, networkMode: 'always', retry: false,
+    refetchOnWindowFocus: false, refetchOnReconnect: false,
+  });
+  const list = useQuery({
+    ...catalogPolicy,
+    queryKey: key,
+    queryFn: async ({ signal }) => {
+      const session = tokens.signal;
+      const rows = await (utility ? volumeApi.tariffs(utility, filter, signal) : pricingApi.tariffs(filter, signal));
+      if (!signal.aborted && !session.aborted) void rememberRates(scope, rows, session);
+      return rows;
+    },
+  });
+  const preview = !list.data && (!list.error || isTransient(list.error)) ? snapshot.data : null;
+  return { ...list, data: list.data ?? preview?.rows, savedAt: preview?.checked, isPending: list.isPending && !preview };
+}
 
 /** A 404 just means no tariff has been entered yet, so it is not retried. */
 export const useInForceTariff = (category: MeterCategory | undefined, billingMode: BillingMode | undefined, utility?: VolumeUtility) =>
@@ -30,6 +60,7 @@ export function useCreateTariff(utility?: VolumeUtility) {
     mutationFn: async (v: { input: CreateTariffInput; key: string; name: string }) => utility
       ? volumeApi.createTariff(utility, v.name, v.input, v.key) : pricingApi.createTariff(v.input, v.key),
     onSuccess: () => Promise.all([
+      invalidatePlanning(client),
       client.invalidateQueries({ queryKey: tariffKeys.root }),
       client.invalidateQueries({ queryKey: utility ? volumeKeys.analyticsRoot(utility) : elKeys.root }),
       client.invalidateQueries({ queryKey: ['admin', 'audit'] }),
@@ -45,6 +76,7 @@ export function useSetTariffVerification(utility?: VolumeUtility) {
     onSettled: (_, error) => {
       if (!error || (error instanceof ApiError && error.status === 409)) {
         return Promise.all([
+          invalidatePlanning(client),
           client.invalidateQueries({ queryKey: tariffKeys.root }),
           client.invalidateQueries({ queryKey: utility ? volumeKeys.analyticsRoot(utility) : elKeys.root }),
           client.invalidateQueries({ queryKey: ['admin', 'audit'] }),

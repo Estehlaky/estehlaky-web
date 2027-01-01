@@ -1,3 +1,4 @@
+import { getPage } from './listPage';
 import { request } from './client';
 import { num, numOrNull, paged } from './shared';
 import type {
@@ -69,7 +70,8 @@ const base = '/api/v1/electricity';
 
 export const electricityApi = {
   /* meters */
-  meters: async (propertyId: string) => (await request<MeterDto[]>(`${base}/properties/${propertyId}/meters`)).map(meter),
+  meters: (propertyId: string, page: number) =>
+    getPage(base + '/properties/' + propertyId + '/meters', page, meter),
   meter: async (id: string) => meter(await request<MeterDto>(`${base}/meters/${id}`)),
   createMeter: async (propertyId: string, input: CreateMeterInput) =>
     meter(await request<MeterDto>(`${base}/properties/${propertyId}/meters`, { method: 'POST', body: input })),
@@ -98,8 +100,11 @@ export const electricityApi = {
   removeReading: (id: string) => request<void>(`${base}/readings/${id}`, { method: 'DELETE' }),
 
   /* recharges (prepaid meters) */
-  recharges: async (meterId: string, params: PageParams = {}) =>
-    paged(await request<PagedResult<RechargeDto>>(`${base}/meters/${meterId}/recharges${query(params)}`), recharge),
+  recharges: async (meterId: string, params: PageParams = {}, signal?: AbortSignal) => {
+    const data = await request<PagedResult<RechargeDto> & { totalAmountEgp?: number }>(
+      `${base}/meters/${meterId}/recharges${query(params)}`, { signal });
+    return { ...paged(data, recharge), totalAmountEgp: numOrNull(data.totalAmountEgp) };
+  },
   createRecharge: async (meterId: string, input: RechargeInput, idempotencyKey: string) =>
     recharge(await request<RechargeDto>(`${base}/meters/${meterId}/recharges`, { method: 'POST', body: input, idempotencyKey })),
   updateRecharge: async (id: string, input: RechargeInput, version: string) =>
