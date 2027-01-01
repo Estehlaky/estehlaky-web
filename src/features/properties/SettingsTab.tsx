@@ -11,7 +11,7 @@ import { TextField } from '@/components/ui/Fields';
 import { Alert } from '@/components/ui/feedback';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errorMessage';
-import { canManage, isOwner } from '@/lib/roles';
+import { isOwner } from '@/lib/roles';
 import { propertyNameSchema } from '@/lib/schemas';
 import { usePropertyContext } from './propertyContext';
 import { useDeleteProperty, useLeaveProperty, useRenameProperty } from './queries';
@@ -20,7 +20,7 @@ export function SettingsTab() {
   const { property } = usePropertyContext();
   return (
     <div className="stack-lg">
-      {canManage(property.myRole) && <RenamePanel property={property} />}
+      {property.actions?.includes('RenameProperty') && <RenamePanel property={property} />}
       {isOwner(property.myRole) ? <DeletePanel property={property} /> : <LeavePanel property={property} />}
     </div>
   );

@@ -1,0 +1,30 @@
+.connection-status {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+.connection-status > svg, .connection-status button { flex-shrink: 0; }
+.connection-status button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: var(--r-md);
+  padding: 5px 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.connection-status[data-connection='slow'], .connection-status[data-connection='reconnecting'] {
+  color: var(--brand-text);
+  background: var(--brand-soft);
+}
+.connection-recovery { width: min(100% - 32px, 480px); margin: 15vh auto; }

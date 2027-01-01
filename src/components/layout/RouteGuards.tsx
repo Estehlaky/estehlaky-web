@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { BrandMark } from './BrandMark';
@@ -5,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 type FromState = { from?: { pathname: string; search?: string } } | null;
 
-function Splash() {
+export function Splash() {
   const { t } = useTranslation();
   return (
     <div className="splash" role="status" aria-label={t('common.loading')}>
@@ -20,7 +21,7 @@ export function RequireAuth() {
   const location = useLocation();
   if (status === 'loading') return <Splash />;
   if (status === 'anonymous') return <Navigate to="/login" replace state={{ from: location }} />;
-  return <Outlet />;
+  return <Suspense fallback={<Splash />}><Outlet /></Suspense>;
 }
 
 /** Sign-in and sign-up screens bounce signed-in people to where they were going. */

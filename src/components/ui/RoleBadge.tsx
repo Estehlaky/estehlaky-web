@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useRoleLabels } from '@/hooks/useRoleLabels';
 import { PropertyRole } from '@/api/types';
 
 const cls: Record<PropertyRole, string> = {
@@ -7,16 +7,6 @@ const cls: Record<PropertyRole, string> = {
   [PropertyRole.Tenant]: 'badge-tenant',
   [PropertyRole.Viewer]: 'badge-viewer',
 };
-
-export function useRoleLabels(): Record<PropertyRole, string> {
-  const { t } = useTranslation();
-  return {
-    [PropertyRole.Owner]: t('roles.owner'),
-    [PropertyRole.Manager]: t('roles.manager'),
-    [PropertyRole.Tenant]: t('roles.tenant'),
-    [PropertyRole.Viewer]: t('roles.viewer'),
-  };
-}
 
 export function RoleBadge({ role }: { role: PropertyRole }) {
   const labels = useRoleLabels();

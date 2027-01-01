@@ -1,3 +1,4 @@
+import { invalidatePlanning } from '@/api/derivedCache';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { propertiesApi } from '@/api/properties';
 import type { PropertyRole } from '@/api/types';
@@ -9,7 +10,15 @@ export const propertyKeys = {
   invitations: (id: string) => ['properties', id, 'invitations'] as const,
 };
 
-export const useProperties = () => useQuery({ queryKey: propertyKeys.all, queryFn: () => propertiesApi.list() });
+export const useProperties = (page = 1) => useQuery({
+  queryKey: [...propertyKeys.all, 'page', page],
+  queryFn: () => propertiesApi.list(page),
+});
+
+export const useMemberPage = (id: string, page: number) => useQuery({
+  queryKey: [...propertyKeys.members(id), 'page', page],
+  queryFn: () => propertiesApi.memberPage(id, page),
+});
 
 export const useProperty = (id: string) =>
   useQuery({ queryKey: propertyKeys.detail(id), queryFn: () => propertiesApi.get(id), retry: false });
@@ -23,7 +32,10 @@ export const useInvitations = (id: string, enabled: boolean) =>
 /** Anything that changes a property, its members or its invitations refreshes everything under ['properties']. */
 function useInvalidate() {
   const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey: propertyKeys.all });
+  return () => Promise.all([
+    client.invalidateQueries({ queryKey: propertyKeys.all }),
+    invalidatePlanning(client, undefined, true),
+  ]);
 }
 
 export function useCreateProperty() {
@@ -51,6 +63,7 @@ export function useDeleteProperty(id: string) {
     mutationFn: () => propertiesApi.remove(id),
     onSuccess: () => {
       client.removeQueries({ queryKey: propertyKeys.detail(id) });
+      void invalidatePlanning(client, undefined, true);
       return client.invalidateQueries({ queryKey: propertyKeys.all });
     },
   });
@@ -62,6 +75,7 @@ export function useLeaveProperty(id: string) {
     mutationFn: () => propertiesApi.leave(id),
     onSuccess: () => {
       client.removeQueries({ queryKey: propertyKeys.detail(id) });
+      void invalidatePlanning(client, undefined, true);
       return client.invalidateQueries({ queryKey: propertyKeys.all });
     },
   });

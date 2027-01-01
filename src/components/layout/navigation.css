@@ -1,0 +1,263 @@
+/* Keep authenticated navigation and the property switcher in the existing shell. */
+:root {
+  --bg: light-dark(#f5f8fd, #091123);
+  --surface: light-dark(#fff, #121f36);
+  --surface-2: light-dark(#f3f6fb, #1e2c47);
+  --line: light-dark(#e3eaf4, #24344e);
+  --text: light-dark(#0d2146, #e8f0ff);
+  --text-2: light-dark(#384e70, #c9d7f4);
+  --text-3: light-dark(#60728d, #9fafd0);
+  --nav-bg: var(--surface);
+  --nav-text: var(--text-2);
+  --nav-muted: var(--text-3);
+  --nav-line: var(--line);
+  --nav-active: var(--brand-soft);
+  --nav-hover: var(--surface-2);
+  --brand-text: light-dark(#1155d9, #88b2ff);
+  --brand-soft: light-dark(#eaf2ff, #193866);
+  --brand: #155bdf;
+  --sidebar-w: clamp(216px, 17.5vw, 268px);
+  --r-lg: 16px;
+}
+.shell .sidebar {
+  gap: 6px;
+  padding-inline: 12px;
+}
+.shell .sidebar .brand-lockup {
+  font-size: 1.25rem;
+  color: var(--text);
+}
+.shell .brand-lockup svg {
+  width: 34px;
+  height: 34px;
+}
+.shell .nav-link {
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: var(--fs-base);
+  min-height: 44px;
+}
+.shell .sidebar :is(.nav-link, .icon-btn):hover,
+.shell .nav-link[aria-current='page'] {
+  color: var(--brand-text);
+}
+.shell .nav-link[aria-current='page'] {
+  font-weight: 700;
+}
+.shell .nav-link[aria-current='page']:before {
+  display: none;
+}
+.shell .property-toggle,
+.shell .property-option,
+.shell .sidebar-user-text strong,
+.shell .property-options button {
+  color: var(--text);
+}
+.shell .property-icon,
+.shell .property-count {
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.shell .property-toggle {
+  padding: 6px 8px;
+  gap: 6px;
+  min-height: 46px;
+}
+.shell .property-icon {
+  background: transparent;
+  color: var(--nav-text);
+  width: 24px;
+}
+.shell .property-options {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: var(--shadow-pop);
+}
+.shell .property-option .property-check {
+  color: var(--brand-text);
+}
+.shell .property-options {
+  max-height: min(445px, calc(100dvh - 289px));
+}
+.shell .sidebar-user-text span {
+  color: var(--text-3);
+}
+.shell .sidebar-nav {
+  gap: 5px;
+}
+.shell .up-count {
+  color: white;
+  background: #155bdf;
+  font-weight: 600;
+}
+.shell .topbar {
+  background: var(--surface);
+  gap: 8px;
+  padding-inline: clamp(22px, 3vw, 48px);
+  height: 60px;
+}
+.shell .nav-search {
+  display: flex;
+  align-items: center;
+  text-align: start;
+  gap: 10px;
+  color: var(--text-3);
+  background: var(--surface-2);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  width: min(380px, 40%);
+  height: 42px;
+  padding-inline: 14px;
+  font-size: 0.86rem;
+}
+.nav-search kbd {
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 0 6px;
+  margin-inline-start: auto;
+  border: 1px solid var(--line);
+  font: inherit;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.nav-search span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.shell .page:has(.dash) {
+  max-width: 1344px;
+  padding: 20px clamp(22px, 2.6vw, 40px) 40px;
+}
+.shell .mobile-tabs {
+  display: none;
+}
+.shell .page:has(.dash) .tabs {
+  margin-block: 12px;
+}
+.shell .page:has(.dash) .tab-panel {
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .nav-search kbd {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .shell .page,
+  .shell .page:has(.dash) {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  .shell .topbar {
+    padding-inline: 14px;
+    height: 60px;
+    gap: 5px;
+  }
+  .shell .mobile-tabs {
+    position: fixed;
+    bottom: 0;
+    inset-inline: 0;
+    display: flex;
+    justify-content: space-evenly;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface);
+    z-index: 19;
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 16px #0b275706;
+  }
+  .mobile-tabs :is(button, a) {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 62px;
+    gap: 4px;
+    background: none;
+    border: none;
+    font-size: 0.72rem;
+    font-weight: 500;
+    position: relative;
+    color: var(--text-3);
+    text-decoration: none;
+    padding: 0;
+  }
+  .mobile-tabs svg {
+    width: 21px;
+    height: 21px;
+  }
+  .mobile-tabs a.active {
+    color: var(--brand-text);
+    font-weight: 700;
+  }
+  .mobile-tabs a.active:before {
+    content: '';
+    position: absolute;
+    top: 0;
+    width: 46%;
+    height: 3px;
+    border-radius: 0 0 4px 4px;
+    background: #155bdf;
+  }
+  .mobile-tabs b {
+    position: absolute;
+    top: 3px;
+    left: calc(50% + 5px);
+    font-size: 10px;
+    background: #155bdf;
+    color: white;
+    border-radius: 15px;
+    min-width: 16px;
+    text-align: center;
+    padding-inline: 3px;
+  }
+  .shell:has(.messages-page) .mobile-tabs {
+    display: none;
+  }
+  .shell .page:has(.messages-page) {
+    padding-bottom: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .shell .nav-search {
+    width: 34px;
+    height: 36px;
+    padding: 0;
+    background: none;
+    justify-content: center;
+    border: 0;
+    color: var(--text-2);
+  }
+  .nav-search span {
+    display: none;
+  }
+  .shell .page:has(.dash) {
+    padding: 16px 15px calc(85px + env(safe-area-inset-bottom));
+  }
+  .shell .topbar {
+    padding-inline: 8px;
+    gap: 3px;
+  }
+  .shell .topbar .toggle span,
+  .shell .topbar .env-badge {
+    display: none;
+  }
+  .shell .topbar :is(.toggle, .icon-btn) {
+    width: 35px;
+    min-width: 32px;
+    padding-inline: 0;
+    justify-content: center;
+  }
+}
+@media (max-height: 500px) {
+  .shell .property-options {
+    max-height: max(102px, calc(100dvh - 183px));
+    overflow-y: auto;
+  }
+}
+@media (max-width: 960px) {
+  body:has(.mobile-tabs):not(:has(.messages-page)) .toasts {
+    inset-block-end: calc(75px + env(safe-area-inset-bottom));
+  }
+}

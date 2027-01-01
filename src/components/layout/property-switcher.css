@@ -1,0 +1,161 @@
+.property-switcher {
+  position: relative;
+  min-width: 0;
+  flex: none;
+}
+.property-toggle,
+.property-option {
+  display: flex;
+  align-items: center;
+  text-align: start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  color: #fff;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  text-decoration: none;
+}
+.property-toggle {
+  min-height: 56px;
+  padding: 9px 10px;
+  border: 1px solid var(--nav-line);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.045);
+}
+.property-toggle:is([data-current='true'], [aria-current]) {
+  background: rgb(76 111 255 / 0.14);
+  border-color: rgb(129 157 255 / 0.36);
+}
+.property-toggle:is(:hover, [aria-expanded='true']) {
+  background: var(--nav-active);
+  border-color: #7897ec;
+}
+.property-switcher :focus-visible,
+.sidebar a:focus-visible,
+.sidebar button:focus-visible {
+  outline: 2px solid #9cb8ff;
+  outline-offset: -2px;
+}
+.property-icon,
+.property-switcher .avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  font-size: 0.75rem;
+  border-radius: 9px;
+}
+.property-icon {
+  display: grid;
+  place-items: center;
+  background: #3459d1;
+  color: white;
+}
+.property-count {
+  flex: none;
+  margin-inline-start: auto;
+  min-width: 23px;
+  padding: 2px 6px;
+  font-size: 0.75rem;
+  text-align: center;
+  color: #cfdeff;
+  background: rgb(151 178 255 / 0.15);
+  border-radius: 7px;
+}
+.property-chevron {
+  flex: none;
+  color: var(--nav-text);
+  transition: transform 0.16s ease;
+}
+.property-toggle[aria-expanded='true'] .property-chevron { transform: rotate(180deg); }
+.property-caption {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+}
+.property-caption bdi { text-align: left; }
+:root[dir='rtl'] .property-caption bdi { text-align: right; }
+.property-caption small {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--nav-text);
+}
+.property-options {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 7px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  max-height: min(460px, calc(100dvh - 234px));
+  padding: 6px;
+  background: light-dark(#1b293d, #142137);
+  border: 1px solid rgb(173 197 235 / 0.24);
+  border-radius: 13px;
+  box-shadow: 0 14px 36px #02081380, 0 3px 6px #02091555;
+}
+.property-option {
+  padding: 8px;
+  border-radius: 8px;
+  min-height: 44px;
+}
+.property-option:hover { background: var(--nav-hover); }
+.property-option[aria-current] { background: rgb(83 127 255 / 0.21); }
+.property-option .property-check {
+  flex: none;
+  margin-inline-start: auto;
+  color: #b7cbff;
+}
+.property-option:not([aria-current]) .property-check { visibility: hidden; }
+.property-overview { padding-inline: 15px 8px; gap: 17px; flex: none; }
+.property-rows {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #4a5f7c transparent;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--nav-line);
+  padding-top: 5px;
+  margin-top: 5px;
+}
+.property-rows bdi {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.property-option:focus-visible bdi { -webkit-line-clamp: unset; }
+@media (max-height: 360px) { .property-rows { min-height: 72px; } }
+.property-paging {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  border-top: 1px solid var(--nav-line);
+  margin-top: 5px;
+  font-size: var(--fs-xs);
+}
+.property-rows p { padding: 10px 8px; font-size: var(--fs-sm); }
+.property-options button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 6px;
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: white;
+}
+.property-options button:disabled { color: var(--nav-muted); }
+.property-options button:enabled:hover { background: var(--nav-hover); }
+@media (max-height: 500px) {
+  .shell .sidebar { padding-block: 8px; gap: 4px; }
+  .sidebar .sidebar-top { margin-bottom: 2px; }
+  .property-options { max-height: calc(100dvh - 130px); overflow-y: auto; }
+}
