@@ -11,7 +11,7 @@ import { useFormat } from '@/hooks/useFormat';
 import { fromLocalInput } from '@/lib/dates';
 import { errorMessage } from '@/lib/errorMessage';
 import { isDecimal, parseDecimal } from '@/lib/numbers';
-import { useVolumeMeter } from './VolumeMeters';
+import { useVolumeMeter } from './volumeContext';
 
 export function VolumeEstimate() {
   const { t } = useTranslation();
